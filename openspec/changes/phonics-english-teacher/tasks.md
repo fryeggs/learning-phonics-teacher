@@ -219,12 +219,12 @@
 - [x] 27.2 Implement transactional dependent-row cleanup and the protected account DELETE endpoint.
 - [x] 27.3 Add failing frontend tests for the API call, destructive action, exact-username confirmation, self-protection, and result refresh.
 - [x] 27.4 Implement the Chinese administrator deletion flow and error handling.
-- [ ] 27.5 Pass focused and full backend/frontend verification, production build, OpenSpec validation, and browser checks.
+- [x] 27.5 Pass focused and full backend/frontend verification, production build, OpenSpec validation, and browser checks.
 
 ## 28. Sanitized Server Publication
 
 - [x] 28.1 Inventory running server projects, Git state, licenses, runtime data, credentials, and existing GitHub repositories without changing services.
 - [x] 28.2 Define separate public repositories for Learning source and sanitized multi-project deployment templates.
 - [x] 28.3 Export the running Learning source while excluding runtime databases, secrets, private PDFs, caches, and third-party MP3 files.
-- [ ] 28.4 Build sanitized Compose templates for every currently running server project without copying third-party source or runtime data.
+- [x] 28.4 Build sanitized Compose templates for every currently running server project without copying third-party source or runtime data.
 - [ ] 28.5 Scan, commit, publish, clean-clone, and verify both public repositories.
