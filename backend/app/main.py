@@ -1,0 +1,81 @@
+# -*- coding: utf-8 -*-
+"""FastAPI entry point for the phonics English teacher."""
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+import os
+import uvicorn
+
+from .routes.admin import router as admin_router
+from .routes.auth import router as auth_router
+from .routes.phonics import router as phonics_router
+from .routes.users import router as users_router
+
+# 创建FastAPI应用实例
+app = FastAPI(
+    title="Phonics English Teacher API",  # API文档标题
+    description="自然拼读英语学习系统后端API，帮助学习者按规则读出并拼写英文单词",  # API描述
+    version="1.0.0"  # 版本号
+)
+
+# 配置CORS中间件，允许前端跨域访问
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+        "http://localhost:5175",
+        "http://127.0.0.1:5175"
+    ],  # 允许的前端地址
+    allow_credentials=True,  # 允许携带认证信息
+    allow_methods=["*"],  # 允许所有HTTP方法
+    allow_headers=["*"],  # 允许所有请求头
+)
+
+# 挂载静态文件服务，用于提供媒体文件（音频、视频、图片）
+import os
+media_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "media")
+if os.path.exists(media_path):
+    app.mount("/media", StaticFiles(directory=media_path), name="media")
+
+# 注册API路由
+app.include_router(users_router, prefix="/api")
+app.include_router(auth_router, prefix="/api")
+app.include_router(admin_router, prefix="/api")
+app.include_router(phonics_router, prefix="/api")
+
+# 根路径接口，用于测试API是否正常运行
+@app.get("/")
+async def root():
+    """
+    根路径接口
+    返回API基本信息
+    """
+    return {
+        "message": "Phonics English Teacher API is running",
+        "version": "1.0.0",
+        "status": "active"
+    }
+
+# 健康检查接口
+@app.get("/health")
+async def health_check():
+    """
+    健康检查接口
+    用于监控服务状态
+    """
+    return {"status": "healthy", "message": "Phonics English Teacher service is healthy"}
+
+# 如果直接运行此文件，启动开发服务器
+if __name__ == "__main__":
+    uvicorn.run(
+        "app.main:app",  # 应用模块和实例
+        host="127.0.0.1",  # 监听地址
+        port=8000,  # 监听端口
+        reload=True  # 开发模式，代码变更时自动重载
+    )

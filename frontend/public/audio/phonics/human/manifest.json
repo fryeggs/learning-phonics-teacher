@@ -1,0 +1,330 @@
+{
+  "/p/": {
+    "file": "p.mp3",
+    "bytes": 35840,
+    "sha256": "beba650c58d0edcb5adfcb8070f2d85fafd9ae726a8c827cb88658d27706e8ca",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-p-2.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/b/": {
+    "file": "b.mp3",
+    "bytes": 74083,
+    "sha256": "1df3a6833fe0ce2a06a71281cda3b4a8c9272cfee94220ab11d9bced729caf4c",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-b.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/t/": {
+    "file": "t.mp3",
+    "bytes": 51514,
+    "sha256": "3919fae7808567981693bd19c4e8de2f75fde23b7421a77fb3b8cf1c3e53f78f",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-t.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/d/": {
+    "file": "d.mp3",
+    "bytes": 47125,
+    "sha256": "4669734dec3f0c506e01aecafa9876728e91b8839c71c2cf6d737cb3bcf0343e",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-d.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/k/": {
+    "file": "k.mp3",
+    "bytes": 49633,
+    "sha256": "a3017b700a1b339f95fdedc10f315cf5b7657063f1c4c4d9b930ab2f526bb1af",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-k.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/g/": {
+    "file": "g.mp3",
+    "bytes": 47125,
+    "sha256": "fc9632fe7788ef2207b70d7fe954dbf3a0e369837ba960058015c04f3f39f25e",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-g.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/f/": {
+    "file": "f.mp3",
+    "bytes": 47125,
+    "sha256": "a9df9e16a96994f396cc6f76aaf604de663c25c40a3c48883db9ac2e8b7613c1",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-f.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/v/": {
+    "file": "v.mp3",
+    "bytes": 60291,
+    "sha256": "f4ff1d4698728203c8bd832777c0216687a5db0bdcfe04bbef584570da61dc34",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-v.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/s/": {
+    "file": "s.mp3",
+    "bytes": 55275,
+    "sha256": "8d35fb768636b39dcd6801622975037beae6f860c32ab73968d53663ff4151f7",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-s.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/z/": {
+    "file": "z.mp3",
+    "bytes": 57783,
+    "sha256": "1fcf32c1693aa3a7710104478cb42cea3bfb9beb5debbd5bd219ca36a35bea11",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-z.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/h/": {
+    "file": "h.mp3",
+    "bytes": 52141,
+    "sha256": "8ef7d25ce9aa3c16450eb4841491f022b34bf5b717a2b46d8bc25fe638c8a719",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-h.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/m/": {
+    "file": "m.mp3",
+    "bytes": 49633,
+    "sha256": "b30efc49535adfe7dcfcb90e814052f3d486934a6ea74db8272642d7b4052924",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-m.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/n/": {
+    "file": "n.mp3",
+    "bytes": 47125,
+    "sha256": "a7b48289a1b2c327b16ac14b15e3036b62a00b2ee68f068b95d462dc2f9eafe0",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-n.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/l/": {
+    "file": "l.mp3",
+    "bytes": 57783,
+    "sha256": "2b669dfa6e230bacf9089939660ebbbc774cbd0490bf49a4804b73442023affa",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-l.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ɹ/": {
+    "file": "r.mp3",
+    "bytes": 57783,
+    "sha256": "7ca67ffd576c9293a33ce3d0ddea11df13747d952d24c0db157a26c2ae96d436",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-r.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/dʒ/": {
+    "file": "j.mp3",
+    "bytes": 41483,
+    "sha256": "e933e80a32e122d9553a4ab754882155ff6f35ae70b80c6a112347f50c8a0fc6",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-j.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/j/": {
+    "file": "y.mp3",
+    "bytes": 63425,
+    "sha256": "42976fa65414777de909ae923a479c3523ccc1f49821a553170da9175caae408",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-y.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/w/": {
+    "file": "w.mp3",
+    "bytes": 55275,
+    "sha256": "ff410467d84f6616396b0bf97cae337a4de6c9d58145fc484b1a0324f2f30b99",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-w.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/kw/": {
+    "file": "kw.mp3",
+    "bytes": 47125,
+    "sha256": "36d21b102f44f425fea258f7ee7fd2fec21c0d7f161bcd565d35a62d20d6cfb6",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-q.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ks/": {
+    "file": "ks.mp3",
+    "bytes": 55275,
+    "sha256": "146c04cdfa5bcc0dba1ca5254dd9489f33b531abdba66ac3ac2ccf2fcdc49852",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-x.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/æ/": {
+    "file": "short-a.mp3",
+    "bytes": 65933,
+    "sha256": "59c2f6bbdfad9d73f3b9531ca1531a795f242f9dc2821003a3ca2b8e0ccb9c83",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-a.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ɛ/": {
+    "file": "short-e.mp3",
+    "bytes": 49633,
+    "sha256": "fe9a38ce350501801c5cb66c290f1e19e981f50ebdb624e440fb09f7af244514",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-e.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ɪ/": {
+    "file": "short-i.mp3",
+    "bytes": 49633,
+    "sha256": "129caf27551a416871d4b923058a5999590317427d839748f3644d3c833b1adf",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-i.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ɑ/": {
+    "file": "short-o.mp3",
+    "bytes": 47125,
+    "sha256": "fe191cbd3e561575d60f5b864424c269f3b333ac2c279b5cdecbdd1d887930dc",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-o-sh.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ʌ/": {
+    "file": "short-u.mp3",
+    "bytes": 57783,
+    "sha256": "7e49ad3fe868a71e4e2ba49837359e8f5f3c20392b15df96791c7b6335bfcc6e",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/alphasounds-u-sh.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/eɪ/": {
+    "file": "long-a.mp3",
+    "bytes": 47125,
+    "sha256": "fec864d8a4f3ca1b60a1c64a7200bbf96d1eda82a74c2d8bf7e9799ded5e6eef",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-7-a-long.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/iː/": {
+    "file": "long-e.mp3",
+    "bytes": 52141,
+    "sha256": "2222e0b1cd6e7b68b18b2c3d26d01168330965514062f64180f36805d4cbfd5e",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-2-e-long.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/aɪ/": {
+    "file": "long-i.mp3",
+    "bytes": 52141,
+    "sha256": "aa6df0541cc56335e9683b9dbc9a34679fbfe776e7eaa86a8dd3d47db9752595",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-i-long.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/oʊ/": {
+    "file": "long-o.mp3",
+    "bytes": 38348,
+    "sha256": "108a74c59e950a9fa7bdcbb01de4a196baa13a8ddaf6266dbef05041a6f6c12a",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-3-o-long.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/juː/": {
+    "file": "long-u.mp3",
+    "bytes": 43990,
+    "sha256": "979861de4e1b2fed3bc7bce65d24472e1cb1b24c192141dd1f14d579d27cfdcb",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-10-u-long.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/uː/": {
+    "file": "oo-long.mp3",
+    "bytes": 49633,
+    "sha256": "7fa8ca08fb89efd3ec4a26cd9aed8a37b7d032f1b8d70b9cc983f854ffc4f4d4",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-6-o-dotted.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ʊ/": {
+    "file": "oo-short.mp3",
+    "bytes": 41483,
+    "sha256": "4a70e0ed609a3438522140c954cfe4990f0bb5321c9c2af6621635b1a9feafe6",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-13-u-dotted.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ɔ/": {
+    "file": "aw.mp3",
+    "bytes": 41483,
+    "sha256": "c5b8a94a15b20da49925466bf436a9b1b18ad8b37498f71aeacd8e84597008f3",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-14-a-dotted.mp3",
+    "source_page": "https://www.soundcityreading.net/individual-alphabet-sounds---abc-order.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ʃ/": {
+    "file": "sh.mp3",
+    "bytes": 52141,
+    "sha256": "c796631db8660a17f2470b025b35ca3e51232c40493c5027f9e0ff47faa203da",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-1-sh.mp3",
+    "source_page": "https://www.soundcityreading.net/sound-pictures-with-letters-and-letter-patterns---part-2.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/tʃ/": {
+    "file": "ch.mp3",
+    "bytes": 49633,
+    "sha256": "c27e4b86c80f32a3724eab22ffa527057fa6a0129932e9163b50a8c6f69dc002",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-8-ch.mp3",
+    "source_page": "https://www.soundcityreading.net/sound-pictures-with-letters-and-letter-patterns---part-2.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/θ/": {
+    "file": "th-unvoiced.mp3",
+    "bytes": 38348,
+    "sha256": "fd7bb631ae711589aa82050ded6801ce7e017d15a3535aa2032f843cebb01f36",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-4-th-soft.mp3",
+    "source_page": "https://www.soundcityreading.net/sound-pictures-with-letters-and-letter-patterns---part-2.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ð/": {
+    "file": "th-voiced.mp3",
+    "bytes": 47125,
+    "sha256": "27ac962ba3365175caa08cdde75a73832372c4d3bb8111919711504c031bcb9f",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-5-th-hard.mp3",
+    "source_page": "https://www.soundcityreading.net/sound-pictures-with-letters-and-letter-patterns---part-2.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ŋ/": {
+    "file": "ng.mp3",
+    "bytes": 52141,
+    "sha256": "085458693a1b743a6cad94cb50f133aac28eca89e6e2c9de1b0e15d747b9d131",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-9-ng.mp3",
+    "source_page": "https://www.soundcityreading.net/sound-pictures-with-letters-and-letter-patterns---part-2.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/aʊ/": {
+    "file": "ow.mp3",
+    "bytes": 49633,
+    "sha256": "8964364a5934c8232fef8aacb1baa3765733b20d2e4b42e049d4fcaf0d7b87e2",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-12-ow.mp3",
+    "source_page": "https://www.soundcityreading.net/sound-pictures-with-letters-and-letter-patterns---part-2.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ɔɪ/": {
+    "file": "oy.mp3",
+    "bytes": 41483,
+    "sha256": "c242ae64eff6f17174b9f36f27493269b13169a63f9f99eb5969f723cbaf9789",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-11-oy.mp3",
+    "source_page": "https://www.soundcityreading.net/sound-pictures-with-letters-and-letter-patterns---part-2.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  },
+  "/ʒ/": {
+    "file": "zh.mp3",
+    "bytes": 47125,
+    "sha256": "2a8407a09fdb699850d17c812ab6456b80fa9a7592e66f3ba95b31873fc0aef6",
+    "source_url": "https://www.soundcityreading.net/uploads/3/7/6/1/37611941/btalpha-15-zh.mp3",
+    "source_page": "https://www.soundcityreading.net/sound-pictures-with-letters-and-letter-patterns---part-2.html",
+    "credit": "Sound City Reading / Kathryn J. Davis"
+  }
+}

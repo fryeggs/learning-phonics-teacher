@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API测试页面</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            padding: 10px 15px;
+            margin: 5px;
+            background: #409EFF;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #337ecc;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 3px;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .error {
+            background: #fee;
+            color: #c00;
+        }
+        .success {
+            background: #efe;
+            color: #060;
+        }
+    </style>
+</head>
+<body>
+    <h1>API连接测试</h1>
+    
+    <div class="section">
+        <h3>1. 测试后端连接</h3>
+        <button onclick="testConnection()">测试连接</button>
+        <div id="connection-result" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h3>2. 测试登录</h3>
+        <button onclick="testLogin()">测试登录</button>
+        <div id="login-result" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h3>3. 测试学习会话API</h3>
+        <button onclick="testStudySession()">测试学习会话</button>
+        <div id="study-result" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h3>4. 直接测试后端</h3>
+        <button onclick="testBackendDirect()">直接测试后端根路径</button>
+        <div id="direct-result" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h3>5. 检查本地存储</h3>
+        <button onclick="checkLocalStorage()">检查本地Token</button>
+        <div id="storage-result" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h3>6. 清除缓存</h3>
+        <button onclick="clearCache()">清除本地缓存</button>
+        <div id="cache-result" class="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8000/api';
+        let authToken = null;
+
+        async function testConnection() {
+            const resultDiv = document.getElementById('connection-result');
+            try {
+                // 测试后端根路径
+                const response = await fetch('http://127.0.0.1:8000/', {
+                    method: 'GET'
+                });
+
+                if (response.ok) {
+                    const data = await response.text();
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = `后端连接成功！响应: ${data}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = `后端连接失败: ${response.status} ${response.statusText}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `网络错误: ${error.message}`;
+            }
+        }
+
+        async function testLogin() {
+            const resultDiv = document.getElementById('login-result');
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        username: 'xiaoming',
+                        password: '123456'
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    authToken = data.access_token;
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = `登录成功！\nToken: ${authToken.substring(0, 50)}...\n用户: ${data.user.username}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = `登录失败: ${data.detail || '未知错误'}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `网络错误: ${error.message}`;
+            }
+        }
+
+        async function testStudySession() {
+            const resultDiv = document.getElementById('study-result');
+            
+            if (!authToken) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = '请先登录获取Token';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/study/session/start`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        session_type: 'adaptive',
+                        target_count: 10
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = `学习会话创建成功！\n${JSON.stringify(data, null, 2)}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = `创建失败: ${response.status} ${response.statusText}\n${JSON.stringify(data, null, 2)}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `网络错误: ${error.message}`;
+            }
+        }
+
+        async function testBackendDirect() {
+            const resultDiv = document.getElementById('direct-result');
+            try {
+                // 使用XMLHttpRequest测试
+                const xhr = new XMLHttpRequest();
+                xhr.open('GET', 'http://127.0.0.1:8000/', true);
+                xhr.onreadystatechange = function() {
+                    if (xhr.readyState === 4) {
+                        if (xhr.status === 200) {
+                            resultDiv.className = 'result success';
+                            resultDiv.textContent = `XMLHttpRequest成功！响应: ${xhr.responseText}`;
+                        } else {
+                            resultDiv.className = 'result error';
+                            resultDiv.textContent = `XMLHttpRequest失败: ${xhr.status} ${xhr.statusText}`;
+                        }
+                    }
+                };
+                xhr.send();
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `XMLHttpRequest错误: ${error.message}`;
+            }
+        }
+
+        function checkLocalStorage() {
+            const resultDiv = document.getElementById('storage-result');
+            try {
+                const token = localStorage.getItem('access_token');
+                const user = localStorage.getItem('user');
+
+                resultDiv.className = 'result success';
+                resultDiv.textContent = `本地存储检查：
+Token: ${token ? token.substring(0, 50) + '...' : '无'}
+User: ${user || '无'}
+LocalStorage keys: ${Object.keys(localStorage).join(', ')}`;
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `检查失败: ${error.message}`;
+            }
+        }
+
+        function clearCache() {
+            const resultDiv = document.getElementById('cache-result');
+            try {
+                localStorage.clear();
+                sessionStorage.clear();
+                authToken = null;
+                resultDiv.className = 'result success';
+                resultDiv.textContent = '缓存已清除！';
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `清除缓存失败: ${error.message}`;
+            }
+        }
+    </script>
+</body>
+</html>

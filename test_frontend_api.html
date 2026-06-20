@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>前端API测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        input, select {
+            padding: 5px;
+            margin: 5px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>汉字学习应用 - 前端API测试</h1>
+    
+    <div class="test-section">
+        <h3>1. 用户登录</h3>
+        <input type="text" id="username" placeholder="用户名" value="王项栋">
+        <input type="password" id="password" placeholder="密码" value="123456">
+        <button onclick="testLogin()">登录</button>
+        <div id="loginResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>2. 获取汉字信息</h3>
+        <input type="number" id="characterId" placeholder="汉字ID" value="7">
+        <button onclick="testGetCharacter()">获取汉字</button>
+        <div id="characterResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>3. 创建学习会话</h3>
+        <select id="sessionType">
+            <option value="adaptive">自适应学习</option>
+            <option value="review">复习模式</option>
+            <option value="new_characters">新字学习</option>
+        </select>
+        <input type="number" id="targetCount" placeholder="目标数量" value="1">
+        <input type="number" id="specificCharId" placeholder="指定汉字ID (可选)" value="7">
+        <button onclick="testCreateSession()">创建会话</button>
+        <div id="sessionResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>4. 模拟前端学习会话创建</h3>
+        <button onclick="testFrontendFlow()">模拟前端流程</button>
+        <div id="frontendResult" class="result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8000/api';
+        let authToken = '';
+
+        async function testLogin() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const resultDiv = document.getElementById('loginResult');
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        username: username,
+                        password: password
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    authToken = data.access_token;
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = `登录成功！用户: ${data.user.username}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = `登录失败: ${data.detail || '未知错误'}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `网络错误: ${error.message}`;
+            }
+        }
+
+        async function testGetCharacter() {
+            const characterId = document.getElementById('characterId').value;
+            const resultDiv = document.getElementById('characterResult');
+
+            if (!authToken) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = '请先登录';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/characters/${characterId}`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`
+                    }
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = `汉字: ${data.character} (${data.pinyin}) - ${data.meaning}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = `获取失败: ${data.detail || '未知错误'}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `网络错误: ${error.message}`;
+            }
+        }
+
+        async function testCreateSession() {
+            const sessionType = document.getElementById('sessionType').value;
+            const targetCount = parseInt(document.getElementById('targetCount').value);
+            const specificCharId = document.getElementById('specificCharId').value;
+            const resultDiv = document.getElementById('sessionResult');
+
+            if (!authToken) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = '请先登录';
+                return;
+            }
+
+            const requestData = {
+                session_type: sessionType,
+                target_count: targetCount
+            };
+
+            if (specificCharId) {
+                requestData.character_id = parseInt(specificCharId);
+            }
+
+            try {
+                console.log('发送请求:', requestData);
+                
+                const response = await fetch(`${API_BASE}/study/session/start`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                console.log('响应状态:', response.status);
+                const data = await response.json();
+                console.log('响应数据:', data);
+                
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `
+                        <strong>会话创建成功！</strong><br>
+                        会话ID: ${data.session_id}<br>
+                        类型: ${data.session_type}<br>
+                        汉字总数: ${data.total_characters}<br>
+                        当前汉字: ${data.current_character.character} (${data.current_character.pinyin})<br>
+                        汉字ID: ${data.current_character.id}
+                    `;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = `创建失败: ${data.detail || '未知错误'}`;
+                }
+            } catch (error) {
+                console.error('请求错误:', error);
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `网络错误: ${error.message}`;
+            }
+        }
+
+        async function testFrontendFlow() {
+            const resultDiv = document.getElementById('frontendResult');
+            
+            if (!authToken) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = '请先登录';
+                return;
+            }
+
+            try {
+                // 模拟前端的完整流程
+                resultDiv.innerHTML = '正在模拟前端流程...<br>';
+
+                // 1. 获取汉字信息
+                const charResponse = await fetch(`${API_BASE}/characters/7`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                
+                if (!charResponse.ok) {
+                    throw new Error('获取汉字信息失败');
+                }
+                
+                const charData = await charResponse.json();
+                resultDiv.innerHTML += `✅ 获取汉字: ${charData.character} (${charData.pinyin})<br>`;
+
+                // 2. 创建学习会话 (模拟前端的调用方式)
+                const sessionData = {
+                    session_type: 'adaptive',
+                    target_count: 1,
+                    character_id: 7
+                };
+
+                console.log('前端模拟 - 发送会话请求:', sessionData);
+
+                const sessionResponse = await fetch(`${API_BASE}/study/session/start`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(sessionData)
+                });
+
+                console.log('前端模拟 - 会话响应状态:', sessionResponse.status);
+                const sessionResult = await sessionResponse.json();
+                console.log('前端模拟 - 会话响应数据:', sessionResult);
+
+                if (sessionResponse.ok) {
+                    resultDiv.innerHTML += `✅ 学习会话创建成功！<br>`;
+                    resultDiv.innerHTML += `会话ID: ${sessionResult.session_id}<br>`;
+                    resultDiv.innerHTML += `当前汉字: ${sessionResult.current_character.character}<br>`;
+                    resultDiv.className = 'result success';
+                    
+                    // 模拟前端的成功处理
+                    const frontendResult = { success: true, session: sessionResult };
+                    console.log('前端模拟 - 最终结果:', frontendResult);
+                } else {
+                    resultDiv.innerHTML += `❌ 学习会话创建失败: ${sessionResult.detail}<br>`;
+                    resultDiv.className = 'result error';
+                    
+                    // 模拟前端的错误处理
+                    const frontendResult = { success: false, error: sessionResult.detail };
+                    console.log('前端模拟 - 错误结果:', frontendResult);
+                }
+
+            } catch (error) {
+                console.error('前端模拟错误:', error);
+                resultDiv.innerHTML += `❌ 流程错误: ${error.message}<br>`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // 页面加载时检查本地存储
+        window.onload = function() {
+            const savedToken = localStorage.getItem('access_token');
+            if (savedToken) {
+                authToken = savedToken;
+                document.getElementById('loginResult').innerHTML = '使用已保存的登录状态';
+                document.getElementById('loginResult').className = 'result success';
+            }
+        };
+    </script>
+</body>
+</html>

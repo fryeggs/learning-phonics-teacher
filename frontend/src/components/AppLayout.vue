@@ -1,0 +1,179 @@
+<template>
+  <div class="app-layout">
+    <header class="app-header">
+      <div class="header-container">
+        <router-link to="/dashboard" class="brand">
+          <span class="brand-mark">Aa</span>
+          <span>自然拼读英语老师</span>
+        </router-link>
+
+        <nav class="nav-menu">
+          <router-link v-for="item in navItems" :key="item.path" :to="item.path" class="nav-item">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <span>{{ item.label }}</span>
+          </router-link>
+        </nav>
+
+        <el-dropdown @command="handleCommand">
+          <button class="user-button" type="button">
+            <el-icon><User /></el-icon>
+            <span>{{ authStore.user?.full_name || authStore.user?.username }}</span>
+            <el-icon><ArrowDown /></el-icon>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="profile">个人资料</el-dropdown-item>
+              <el-dropdown-item command="settings">设置</el-dropdown-item>
+              <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <slot />
+    </main>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { ArrowDown, Checked, Collection, DataLine, House, Reading, User, UserFilled } from '@element-plus/icons-vue'
+import { useAuthStore } from '@/stores/auth'
+
+const router = useRouter()
+const authStore = useAuthStore()
+
+const navItems = computed(() => {
+  const items = [
+  { path: '/dashboard', label: '学习首页', icon: House },
+  { path: '/study', label: '开始学习', icon: Reading },
+  { path: '/character-test', label: '学习诊断', icon: Checked },
+  { path: '/characters', label: '规则库', icon: Collection },
+  { path: '/progress', label: '学习进度', icon: DataLine }
+  ]
+  if (authStore.user?.is_admin) {
+    items.push({ path: '/admin/users', label: '账号管理', icon: UserFilled })
+  }
+  return items
+})
+
+const handleCommand = (command: string) => {
+  if (command === 'profile') {
+    router.push('/profile')
+    return
+  }
+  if (command === 'settings') {
+    router.push('/settings')
+    return
+  }
+  if (command === 'logout') {
+    authStore.logout()
+    ElMessage.success({ message: '已退出登录', duration: 1000 })
+  }
+}
+</script>
+
+<style scoped>
+.app-layout {
+  min-height: 100vh;
+  background: #f6f7fb;
+  color: #1f2937;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-bottom: 1px solid #d9e2ec;
+  background: #ffffff;
+}
+
+.header-container {
+  min-height: 64px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #172554;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.nav-menu {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+}
+
+.nav-item {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #475569;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-item.router-link-active {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.user-button {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.app-main {
+  width: 100%;
+  padding: 24px;
+}
+
+@media (max-width: 820px) {
+  .header-container {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .nav-menu {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .app-main {
+    padding: 16px;
+  }
+}
+</style>

@@ -1,0 +1,17 @@
+.env
+frontend/.env.local
+backend/app/database/.jwt_secret
+backend/app/database/*.db
+backend/*.db
+backups/
+venv/
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+*.pdf
+frontend/debug_token.html
+frontend/public/audio/phonics/human/*.mp3
+*.restore-tmp

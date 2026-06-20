@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="自然拼读英语老师">
+  <rect width="512" height="512" rx="96" fill="#14532d"/>
+  <path d="M104 126h128c42 0 76 34 76 76v202H180c-42 0-76-34-76-76V126Z" fill="#f8fafc"/>
+  <path d="M408 126H280c-42 0-76 34-76 76v202h128c42 0 76-34 76-76V126Z" fill="#dcfce7"/>
+  <path d="M256 202v202" stroke="#14532d" stroke-width="20" stroke-linecap="round"/>
+  <path d="M150 220h58M150 270h58M304 220h58M304 270h58" stroke="#166534" stroke-width="18" stroke-linecap="round"/>
+  <path d="M180 338c40-30 112-30 152 0" fill="none" stroke="#f59e0b" stroke-width="22" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,51 @@
+services:
+  frontend:
+    image: learning-frontend:latest
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      network: host
+    network_mode: host
+    volumes:
+      - ./frontend/nginx.server.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8088/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  backend:
+    image: learning-backend:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      network: host
+    command:
+      - uvicorn
+      - app.main:app
+      - --host
+      - 127.0.0.1
+      - --port
+      - "18089"
+    network_mode: host
+    environment:
+      ENVIRONMENT: production
+      SECRET_KEY: "${SECRET_KEY:?Set SECRET_KEY to at least 32 random characters}"
+    volumes:
+      - ./backend/app/database:/app/app/database
+      - ./backend/media:/app/media
+      - ./backups:/app/backups
+    restart: unless-stopped
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18089/health', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3

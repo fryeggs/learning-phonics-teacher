@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录页面响应式测试</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+        }
+        .test-container {
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-info {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .iframe-container {
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        .iframe-label {
+            background: #333;
+            color: white;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        iframe {
+            width: 100%;
+            border: none;
+            display: block;
+        }
+        .device-tests {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <div class="test-info">
+            <h1>汉字学习系统 - 登录页面响应式设计测试</h1>
+            <p>以下是不同设备尺寸下的登录页面预览：</p>
+            <ul>
+                <li><strong>桌面端</strong>：1200px × 800px</li>
+                <li><strong>平板端</strong>：768px × 1024px</li>
+                <li><strong>手机端</strong>：375px × 667px</li>
+                <li><strong>小屏手机</strong>：320px × 568px</li>
+            </ul>
+        </div>
+
+        <div class="device-tests">
+            <!-- 桌面端 -->
+            <div class="iframe-container">
+                <div class="iframe-label">桌面端 (1200px × 800px)</div>
+                <iframe src="http://localhost:5173/login" width="1200" height="800"></iframe>
+            </div>
+
+            <!-- 平板端 -->
+            <div class="iframe-container">
+                <div class="iframe-label">平板端 (768px × 1024px)</div>
+                <iframe src="http://localhost:5173/login" width="768" height="1024"></iframe>
+            </div>
+
+            <!-- 手机端 -->
+            <div class="iframe-container">
+                <div class="iframe-label">手机端 (375px × 667px)</div>
+                <iframe src="http://localhost:5173/login" width="375" height="667"></iframe>
+            </div>
+
+            <!-- 小屏手机 -->
+            <div class="iframe-container">
+                <div class="iframe-label">小屏手机 (320px × 568px)</div>
+                <iframe src="http://localhost:5173/login" width="320" height="568"></iframe>
+            </div>
+        </div>
+
+        <div class="test-info">
+            <h2>测试要点</h2>
+            <ul>
+                <li>✅ 登录卡片在所有尺寸下都应该居中显示</li>
+                <li>✅ 表单元素应该有合适的大小和间距</li>
+                <li>✅ 文字应该清晰可读，不会过小</li>
+                <li>✅ 按钮应该有足够的触摸区域（最小44px高度）</li>
+                <li>✅ 在小屏幕上不应该出现横向滚动条</li>
+                <li>✅ 输入框字体大小应该至少16px（防止iOS缩放）</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API调试</title>
+</head>
+<body>
+    <h1>API调试工具</h1>
+    
+    <div>
+        <h2>1. 测试登录</h2>
+        <button onclick="testLogin()">测试登录</button>
+        <div id="loginResult"></div>
+    </div>
+    
+    <div>
+        <h2>2. 测试开始学习</h2>
+        <button onclick="testStartStudy()">测试开始学习</button>
+        <div id="studyResult"></div>
+    </div>
+    
+    <div>
+        <h2>3. 检查Token</h2>
+        <button onclick="checkToken()">检查Token</button>
+        <div id="tokenResult"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8000/api';
+        
+        async function testLogin() {
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        username: '123',
+                        password: '123456'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    localStorage.setItem('access_token', data.access_token);
+                    localStorage.setItem('user_info', JSON.stringify(data.user));
+                    document.getElementById('loginResult').innerHTML = 
+                        `<p style="color: green;">登录成功！Token: ${data.access_token.substring(0, 20)}...</p>`;
+                } else {
+                    document.getElementById('loginResult').innerHTML = 
+                        `<p style="color: red;">登录失败: ${data.detail}</p>`;
+                }
+            } catch (error) {
+                document.getElementById('loginResult').innerHTML = 
+                    `<p style="color: red;">请求失败: ${error.message}</p>`;
+            }
+        }
+        
+        async function testStartStudy() {
+            try {
+                const token = localStorage.getItem('access_token');
+                if (!token) {
+                    document.getElementById('studyResult').innerHTML = 
+                        '<p style="color: red;">请先登录获取Token</p>';
+                    return;
+                }
+                
+                const response = await fetch(`${API_BASE}/study/session/start`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        session_type: 'adaptive',
+                        target_count: 10
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    document.getElementById('studyResult').innerHTML = 
+                        `<p style="color: green;">开始学习成功！会话ID: ${data.session_id}</p>
+                         <pre>${JSON.stringify(data, null, 2)}</pre>`;
+                } else {
+                    document.getElementById('studyResult').innerHTML = 
+                        `<p style="color: red;">开始学习失败: ${data.detail}</p>`;
+                }
+            } catch (error) {
+                document.getElementById('studyResult').innerHTML = 
+                    `<p style="color: red;">请求失败: ${error.message}</p>`;
+            }
+        }
+        
+        function checkToken() {
+            const token = localStorage.getItem('access_token');
+            const userInfo = localStorage.getItem('user_info');
+            
+            document.getElementById('tokenResult').innerHTML = `
+                <p><strong>Token:</strong> ${token ? token.substring(0, 50) + '...' : '无'}</p>
+                <p><strong>用户信息:</strong> ${userInfo || '无'}</p>
+            `;
+        }
+        
+        // 页面加载时检查Token
+        window.onload = function() {
+            checkToken();
+        }
+    </script>
+</body>
+</html>
