@@ -52,7 +52,7 @@ def test_runtime_secret_is_strict_in_production_and_private_in_development(tmp_p
     assert "SECRET_KEY = \"" not in user_service
 
 
-def test_public_api_does_not_expose_legacy_hanzi_or_destructive_admin_routes():
+def test_public_api_exposes_only_current_protected_admin_and_phonics_routes():
     paths = set(app.openapi()["paths"])
     forbidden = {
         "/api/characters/",
@@ -60,13 +60,13 @@ def test_public_api_does_not_expose_legacy_hanzi_or_destructive_admin_routes():
         "/api/progress/dashboard",
         "/api/study/session/start",
         "/test/levels",
-        "/api/admin/users/{user_id}",
         "/api/admin/users/{user_id}/toggle-admin",
         "/api/admin/learning/records/all",
         "/api/admin/recycle-bin",
         "/api/users/level-up",
     }
     assert paths.isdisjoint(forbidden)
+    assert "/api/admin/users/{user_id}" in paths
 
     assert "/api/phonics/curriculum" in paths
     assert "/api/admin/users" in paths

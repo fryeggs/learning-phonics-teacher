@@ -116,3 +116,16 @@ async def reset_user_password(
     get_managed_user(user_id, db)
     UserService(db).reset_password_by_admin(user_id, payload.new_password)
     return {"message": "密码已重置"}
+
+
+@router.delete("/users/{user_id}", summary="永久删除账号")
+async def delete_user(
+    user_id: int,
+    admin_user: UserResponse = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    if user_id == admin_user.id:
+        raise HTTPException(status_code=400, detail="不能删除当前登录的管理员账号")
+    get_managed_user(user_id, db)
+    UserService(db).delete_user_by_admin(user_id)
+    return {"message": "账号已永久删除"}

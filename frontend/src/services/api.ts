@@ -144,6 +144,7 @@ export const adminAPI = {
     api.patch(`/admin/users/${userId}/role`, { is_admin: isAdmin }),
   resetPassword: (userId: number, newPassword: string) =>
     api.post(`/admin/users/${userId}/reset-password`, { new_password: newPassword }),
+  deleteUser: (userId: number) => api.delete(`/admin/users/${userId}`),
 }
 
 export interface StartPhonicsSessionPayload {

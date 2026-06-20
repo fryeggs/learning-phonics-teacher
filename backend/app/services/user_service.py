@@ -10,6 +10,17 @@ from typing import Optional
 from datetime import datetime, timedelta, timezone
 from passlib.context import CryptContext
 from jose import JWTError, jwt
+from ..models.game_record import GameRecord
+from ..models.learning_record import LearningRecord
+from ..models.phonics import (
+    PhonicsCertificationEvidence,
+    PhonicsDailyActivity,
+    PhonicsIntroductionProgress,
+    PhonicsProgress,
+    PhonicsPronunciationAttempt,
+    PhonicsSkillEvidence,
+    PhonicsStudySession,
+)
 from ..models.user import User
 from ..schemas.user import LearnerProfileUpdate, UserCreate, UserUpdate
 from ..security_config import SECRET_KEY
@@ -21,6 +32,18 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 24 * 60  # 24小时
 REFRESH_TOKEN_EXPIRE_DAYS = 7  # 7天
+
+USER_OWNED_MODELS = (
+    LearningRecord,
+    GameRecord,
+    PhonicsProgress,
+    PhonicsSkillEvidence,
+    PhonicsCertificationEvidence,
+    PhonicsDailyActivity,
+    PhonicsIntroductionProgress,
+    PhonicsStudySession,
+    PhonicsPronunciationAttempt,
+)
 
 class UserService:
     """用户服务类"""
@@ -300,3 +323,20 @@ class UserService:
         self.db.commit()
         self.db.refresh(user)
         return user
+
+    def delete_user_by_admin(self, user_id: int) -> None:
+        """Permanently remove an account and all records owned by it."""
+        user = self.get_user_by_id(user_id)
+        if not user:
+            raise ValueError("用户不存在")
+
+        try:
+            for model in USER_OWNED_MODELS:
+                self.db.query(model).filter(model.user_id == user_id).delete(
+                    synchronize_session=False
+                )
+            self.db.delete(user)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise

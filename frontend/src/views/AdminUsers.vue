@@ -49,6 +49,14 @@
         </div>
         <div class="actions">
           <el-button :disabled="isSelf(account)" @click="openPasswordReset(account)">重置密码</el-button>
+          <el-button
+            type="danger"
+            plain
+            :disabled="isSelf(account) || savingId === account.id"
+            @click="deleteAccount(account)"
+          >
+            永久删除
+          </el-button>
         </div>
 
         <form
@@ -81,7 +89,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { adminAPI } from '@/services/api'
 import { useAuthStore, type User } from '@/stores/auth'
 
@@ -181,6 +189,39 @@ const resetPassword = async (account: User) => {
   }
 }
 
+const deleteAccount = async (account: User) => {
+  try {
+    await ElMessageBox.prompt(
+      `此操作会永久删除 @${account.username} 及其全部学习记录。请输入用户名确认。`,
+      '永久删除账号',
+      {
+        confirmButtonText: '永久删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+        inputPlaceholder: '请输入用户名',
+        inputValidator: (value) => value === account.username || '用户名不匹配'
+      }
+    )
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return
+    ElMessage.error('删除确认失败')
+    return
+  }
+
+  savingId.value = account.id
+  try {
+    await adminAPI.deleteUser(account.id)
+    if (resettingUser.value?.id === account.id) cancelPasswordReset()
+    if (accounts.value.length === 1 && page.value > 1) page.value -= 1
+    await loadUsers()
+    ElMessage.success('账号及其学习记录已永久删除')
+  } catch (err: any) {
+    ElMessage.error(err.response?.data?.detail || '账号删除失败')
+  } finally {
+    savingId.value = null
+  }
+}
+
 onMounted(loadUsers)
 </script>
 
@@ -198,7 +239,7 @@ h1 { margin-top: 4px; font-size: 30px; color: #172554; }
 .identity, .contact { min-width: 0; display: grid; gap: 4px; }
 .identity span, .contact small { color: #64748b; overflow-wrap: anywhere; }
 .contact > span { overflow-wrap: anywhere; }
-.actions { display: flex; justify-content: flex-end; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .password-reset { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(220px, 420px) auto auto; gap: 8px; padding-top: 12px; border-top: 1px dashed #cbd5e1; }
 .empty { padding: 28px; text-align: center; color: #64748b; }
 .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 16px; color: #475569; }

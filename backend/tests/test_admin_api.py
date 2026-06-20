@@ -10,6 +10,17 @@ from sqlalchemy.pool import StaticPool
 
 from app.main import app
 from app.models.database import Base, get_db
+from app.models.game_record import GameRecord
+from app.models.learning_record import LearningRecord
+from app.models.phonics import (
+    PhonicsCertificationEvidence,
+    PhonicsDailyActivity,
+    PhonicsIntroductionProgress,
+    PhonicsProgress,
+    PhonicsPronunciationAttempt,
+    PhonicsSkillEvidence,
+    PhonicsStudySession,
+)
 from app.models.user import User
 from app.routes.auth import get_current_user_dependency
 from app.schemas.user import UserResponse
@@ -165,3 +176,104 @@ def test_inactive_user_existing_token_is_rejected():
     refresh = client.post("/api/auth/refresh", params={"refresh_token": refresh_token})
     assert refresh.status_code == 401
     assert refresh.json()["detail"] == "账号已停用，请联系管理员"
+
+
+def test_admin_can_permanently_delete_user_and_all_owned_rows():
+    client, testing_session, _, learner_id = make_admin_client()
+    owned_models = (
+        LearningRecord,
+        GameRecord,
+        PhonicsProgress,
+        PhonicsSkillEvidence,
+        PhonicsCertificationEvidence,
+        PhonicsDailyActivity,
+        PhonicsIntroductionProgress,
+        PhonicsStudySession,
+        PhonicsPronunciationAttempt,
+    )
+    with testing_session() as db:
+        db.execute(
+            LearningRecord.__table__.insert().values(
+                user_id=learner_id,
+                character_id=999,
+            )
+        )
+        db.execute(GameRecord.__table__.insert().values(user_id=learner_id, game_type="test"))
+        db.execute(PhonicsProgress.__table__.insert().values(user_id=learner_id, rule_id=999))
+        db.execute(
+            PhonicsSkillEvidence.__table__.insert().values(
+                user_id=learner_id,
+                rule_id=999,
+                skill_mode="decoding",
+            )
+        )
+        db.execute(
+            PhonicsCertificationEvidence.__table__.insert().values(
+                user_id=learner_id,
+                rule_id=999,
+                skill_mode="decoding",
+            )
+        )
+        db.execute(PhonicsDailyActivity.__table__.insert().values(user_id=learner_id))
+        db.execute(
+            PhonicsIntroductionProgress.__table__.insert().values(
+                user_id=learner_id,
+                rule_id=999,
+            )
+        )
+        db.execute(
+            PhonicsStudySession.__table__.insert().values(
+                session_id="delete-user-session",
+                user_id=learner_id,
+                session_type="daily",
+                items_json="[]",
+            )
+        )
+        db.execute(
+            PhonicsPronunciationAttempt.__table__.insert().values(
+                user_id=learner_id,
+                target_word="pat",
+            )
+        )
+        db.commit()
+
+    response = client.delete(f"/api/admin/users/{learner_id}")
+
+    assert response.status_code == 200
+    assert response.json() == {"message": "账号已永久删除"}
+    with testing_session() as db:
+        assert db.get(User, learner_id) is None
+        for model in owned_models:
+            assert db.query(model).filter(model.user_id == learner_id).count() == 0
+
+
+def test_non_admin_cannot_delete_user():
+    client, testing_session, admin_id, learner_id = make_admin_client()
+
+    async def override_learner():
+        with testing_session() as db:
+            return UserResponse.model_validate(db.get(User, learner_id))
+
+    app.dependency_overrides[get_current_user_dependency] = override_learner
+
+    response = client.delete(f"/api/admin/users/{admin_id}")
+
+    assert response.status_code == 403
+
+
+def test_admin_cannot_delete_own_account():
+    client, _, admin_id, _ = make_admin_client()
+
+    response = client.delete(f"/api/admin/users/{admin_id}")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "不能删除当前登录的管理员账号"
+
+
+def test_admin_delete_returns_not_found_for_unknown_user():
+    client, _, _, _ = make_admin_client()
+
+    response = client.delete("/api/admin/users/999999")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "用户不存在"

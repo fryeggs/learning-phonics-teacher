@@ -85,6 +85,7 @@ Open:
 - `POST /api/phonics/session/start`
 - `POST /api/phonics/session/{session_id}/answer`
 - `POST /api/phonics/pronunciation-attempts`
+- `DELETE /api/admin/users/{user_id}` (administrator only; permanently removes the account and owned learning data)
 
 ## Verification
 
