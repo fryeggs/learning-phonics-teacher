@@ -277,3 +277,42 @@ def test_admin_delete_returns_not_found_for_unknown_user():
 
     assert response.status_code == 404
     assert response.json()["detail"] == "用户不存在"
+
+
+def test_deleted_account_tokens_cannot_authenticate_reused_user_id():
+    client, testing_session, _, learner_id = make_admin_client()
+    access_token = UserService.create_access_token(
+        {"sub": "learner", "user_id": learner_id}
+    )
+    refresh_token = UserService.create_refresh_token(
+        {"sub": "learner", "user_id": learner_id}
+    )
+
+    deleted = client.delete(f"/api/admin/users/{learner_id}")
+    assert deleted.status_code == 200
+
+    with testing_session() as db:
+        replacement = User(
+            username="replacement-admin",
+            email="replacement@example.com",
+            password_hash=UserService.hash_password("replacement-password"),
+            is_admin=True,
+        )
+        db.add(replacement)
+        db.commit()
+        db.refresh(replacement)
+        assert replacement.id == learner_id
+
+    current_user = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+    refreshed = client.post(
+        "/api/auth/refresh",
+        params={"refresh_token": refresh_token},
+    )
+
+    assert current_user.status_code == 401
+    assert current_user.json()["detail"] == "令牌与账号不匹配"
+    assert refreshed.status_code == 401
+    assert refreshed.json()["detail"] == "令牌与账号不匹配"

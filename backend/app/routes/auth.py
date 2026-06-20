@@ -27,6 +27,15 @@ def ensure_active_user(user) -> None:
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+
+def ensure_token_matches_user(user, token_data: dict) -> None:
+    if user.username != token_data["username"]:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="令牌与账号不匹配",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
 @router.post("/register", response_model=UserResponse, summary="用户注册")
 async def register(user_data: UserCreate, db: Session = Depends(get_db)):
     """
@@ -124,6 +133,7 @@ async def get_current_user(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="用户不存在"
         )
+    ensure_token_matches_user(user, token_data)
     ensure_active_user(user)
     
     return UserResponse.model_validate(user)
@@ -154,6 +164,7 @@ async def get_current_user_dependency(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="用户不存在"
         )
+    ensure_token_matches_user(user, token_data)
     ensure_active_user(user)
     
     return UserResponse.model_validate(user)
@@ -191,6 +202,7 @@ async def refresh_token(refresh_token: str, db: Session = Depends(get_db)):
             status_code=status.HTTP_404_NOT_FOUND,
             detail="用户不存在"
         )
+    ensure_token_matches_user(user, token_data)
     ensure_active_user(user)
 
     # 创建新的访问令牌和刷新令牌
