@@ -227,4 +227,4 @@
 - [x] 28.2 Define separate public repositories for Learning source and sanitized multi-project deployment templates.
 - [x] 28.3 Export the running Learning source while excluding runtime databases, secrets, private PDFs, caches, and third-party MP3 files.
 - [x] 28.4 Build sanitized Compose templates for every currently running server project without copying third-party source or runtime data.
-- [ ] 28.5 Scan, commit, publish, clean-clone, and verify both public repositories.
+- [x] 28.5 Scan, commit, publish, clean-clone, and verify both public repositories.
