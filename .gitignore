@@ -4,6 +4,11 @@ backend/app/database/.jwt_secret
 backend/app/database/*.db
 backend/*.db
 backups/
+.codex/
+tmp/
+backend/media/
+backend/logs/
+logs/
 venv/
 frontend/node_modules/
 frontend/dist/

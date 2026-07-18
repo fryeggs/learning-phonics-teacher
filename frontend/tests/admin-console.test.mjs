@@ -10,8 +10,7 @@ test('authenticated root visits redirect to the learning dashboard', async () =>
     source('../src/router/index.ts'),
   ])
 
-  assert.match(main, /authStore\.initializeAuth\(\)[\s\S]*app\.use\(router\)/)
-  assert.match(main, /authStore\.isAuthenticated[\s\S]*await authStore\.getCurrentUser\(\)/)
+  assert.match(main, /await authStore\.initializeAuth\(\)[\s\S]*app\.use\(router\)/)
   assert.match(router, /to\.path === '\/'[\s\S]*authStore\.isAuthenticated[\s\S]*dashboard/)
 })
 

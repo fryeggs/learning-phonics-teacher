@@ -9,9 +9,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.main import app
+from app.auth_security import login_limiter, recovery_limiter
 from app.models.database import Base, get_db
-from app.models.game_record import GameRecord
-from app.models.learning_record import LearningRecord
 from app.models.phonics import (
     PhonicsCertificationEvidence,
     PhonicsDailyActivity,
@@ -28,6 +27,8 @@ from app.services.user_service import UserService
 
 
 def make_admin_client():
+    login_limiter.clear_all()
+    recovery_limiter.clear_all()
     engine = create_engine(
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -118,6 +119,25 @@ def test_admin_can_disable_promote_and_reset_another_user():
         assert UserService.verify_password("temporary-password", learner.password_hash)
 
 
+def test_admin_can_see_and_resolve_password_recovery_requests():
+    client, testing_session, _, learner_id = make_admin_client()
+    with testing_session() as db:
+        request, _, _ = UserService(db).create_password_reset_request("learner")
+        assert request is not None
+
+    pending = client.get("/api/admin/password-reset-requests")
+    reset = client.post(
+        f"/api/admin/users/{learner_id}/reset-password",
+        json={"new_password": "temporary-password"},
+    )
+    resolved = client.get("/api/admin/password-reset-requests")
+
+    assert pending.status_code == 200
+    assert [item["username"] for item in pending.json()] == ["learner"]
+    assert reset.status_code == 200
+    assert resolved.json() == []
+
+
 def test_admin_cannot_remove_own_access_or_reset_own_password():
     client, _, admin_id, _ = make_admin_client()
 
@@ -152,7 +172,7 @@ def test_inactive_user_cannot_log_in():
     )
 
     assert response.status_code == 401
-    assert response.json()["detail"] == "账号已停用，请联系管理员"
+    assert response.json()["detail"] == "账号或密码错误"
 
 
 def test_inactive_user_existing_token_is_rejected():
@@ -161,8 +181,7 @@ def test_inactive_user_existing_token_is_rejected():
     with testing_session() as db:
         learner = db.get(User, learner_id)
         learner.is_active = False
-        token = UserService.create_access_token({"sub": learner.username, "user_id": learner.id})
-        refresh_token = UserService.create_refresh_token({"sub": learner.username, "user_id": learner.id})
+        token, refresh_token = UserService(db).create_session(learner)
         db.commit()
 
     response = client.get(
@@ -171,18 +190,17 @@ def test_inactive_user_existing_token_is_rejected():
     )
 
     assert response.status_code == 401
-    assert response.json()["detail"] == "账号已停用，请联系管理员"
+    assert response.json()["detail"] == "登录状态已失效，请重新登录"
 
-    refresh = client.post("/api/auth/refresh", params={"refresh_token": refresh_token})
+    client.cookies.set("learning_refresh_token", refresh_token, path="/api/auth")
+    refresh = client.post("/api/auth/refresh")
     assert refresh.status_code == 401
-    assert refresh.json()["detail"] == "账号已停用，请联系管理员"
+    assert refresh.json()["detail"] == "刷新登录状态失败，请重新登录"
 
 
 def test_admin_can_permanently_delete_user_and_all_owned_rows():
     client, testing_session, _, learner_id = make_admin_client()
     owned_models = (
-        LearningRecord,
-        GameRecord,
         PhonicsProgress,
         PhonicsSkillEvidence,
         PhonicsCertificationEvidence,
@@ -192,13 +210,6 @@ def test_admin_can_permanently_delete_user_and_all_owned_rows():
         PhonicsPronunciationAttempt,
     )
     with testing_session() as db:
-        db.execute(
-            LearningRecord.__table__.insert().values(
-                user_id=learner_id,
-                character_id=999,
-            )
-        )
-        db.execute(GameRecord.__table__.insert().values(user_id=learner_id, game_type="test"))
         db.execute(PhonicsProgress.__table__.insert().values(user_id=learner_id, rule_id=999))
         db.execute(
             PhonicsSkillEvidence.__table__.insert().values(
@@ -281,12 +292,9 @@ def test_admin_delete_returns_not_found_for_unknown_user():
 
 def test_deleted_account_tokens_cannot_authenticate_reused_user_id():
     client, testing_session, _, learner_id = make_admin_client()
-    access_token = UserService.create_access_token(
-        {"sub": "learner", "user_id": learner_id}
-    )
-    refresh_token = UserService.create_refresh_token(
-        {"sub": "learner", "user_id": learner_id}
-    )
+    with testing_session() as db:
+        learner = db.get(User, learner_id)
+        access_token, refresh_token = UserService(db).create_session(learner)
 
     deleted = client.delete(f"/api/admin/users/{learner_id}")
     assert deleted.status_code == 200
@@ -307,12 +315,10 @@ def test_deleted_account_tokens_cannot_authenticate_reused_user_id():
         "/api/auth/me",
         headers={"Authorization": f"Bearer {access_token}"},
     )
-    refreshed = client.post(
-        "/api/auth/refresh",
-        params={"refresh_token": refresh_token},
-    )
+    client.cookies.set("learning_refresh_token", refresh_token, path="/api/auth")
+    refreshed = client.post("/api/auth/refresh")
 
     assert current_user.status_code == 401
-    assert current_user.json()["detail"] == "令牌与账号不匹配"
+    assert current_user.json()["detail"] == "登录状态已失效，请重新登录"
     assert refreshed.status_code == 401
-    assert refreshed.json()["detail"] == "令牌与账号不匹配"
+    assert refreshed.json()["detail"] == "刷新登录状态失败，请重新登录"

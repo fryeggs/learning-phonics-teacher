@@ -184,3 +184,9 @@ SQLite backups use the online backup API and pass an integrity check before bein
 ## Retired Legacy API Surface
 
 The production application exposes only authentication, learner settings, administrator account management, and phonics teaching routes. Historical Hanzi, generic study, test, progress, achievement, hard-delete, and recycle-bin endpoints are not registered and have no frontend clients. Account administration uses explicit activate/deactivate, role assignment, and password-reset operations instead of destructive deletion or ambiguous toggle actions.
+
+## Semantic Whole-Word Segmentation
+
+The visible whole word uses the reviewed sound map as its source of truth. Color represents the current sound unit's teaching role rather than a literal `a e i o u` letter test: vowel, vowel team, consonant, consonant team, fixed ending, silent letter, irregular part, or unknown. Color is always paired with a distinct underline style, a Chinese legend, and an accessible text description. Discontiguous split digraph endpoints share a group number.
+
+Known curriculum words use their versioned curated segmentation. Rule-based analysis is a fallback only for unseen words and is always labeled for review even when every letter matches a known grapheme; grapheme coverage is not evidence that the chosen pronunciation is correct. This change is additive, does not alter the database schema or mastery evidence, and preserves hidden spelling during encoding prompts.

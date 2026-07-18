@@ -212,3 +212,24 @@
 - [x] 26.2 Register only authentication, learner settings, administration, and phonics routers.
 - [x] 26.3 Remove destructive legacy administrator routes and unused Hanzi/test clients.
 - [x] 26.4 Pass focused backend, frontend, and type-check verification.
+
+## 27. Legacy Code Cleanup And Documentation Update
+
+- [x] 27.1 Rename `Characters.vue` → `Rules.vue`, `CharacterTest.vue` → `Diagnostic.vue` with backward-compatible redirects.
+- [x] 27.2 Update router and navigation to use new route paths (`/rules`, `/diagnostic`).
+- [x] 27.3 Clean up `auth.ts`: remove debug logging, unused `newUser` variable, vestigial `current_level` field.
+- [x] 27.4 Move legacy backend routes (`characters.py`, `learning.py`, `progress.py`, `study_session.py`, `test.py`) to `_legacy/`.
+- [x] 27.5 Move legacy backend models (`character.py`, `game_record.py`, `learning_record.py`, `sentence.py`, `recycle_bin.py`) to `_legacy/`.
+- [x] 27.6 Move legacy fix scripts to `_legacy_scripts/`.
+- [x] 27.7 Update `PROJECT_SUMMARY.md` to reflect current phonics app state.
+
+## 28. PDF-Synthesized Semantic Word Segmentation
+
+- [x] 28.1 Analyze every local phonics PDF, record its strengths and reliability limits, and synthesize a source-aware teaching model.
+- [x] 28.2 Complete three explicit design-review rounds covering pedagogy, architecture/rollback, and accessibility/verification.
+- [x] 28.3 Prefer reviewed whole-word segment maps for all curriculum words and label unseen-word output as heuristic.
+- [x] 28.4 Add semantic segment roles and exact character positions to analyzer results without a schema migration.
+- [x] 28.5 Render whole words by sound role in study and lookup flows, including accessible line styles, Chinese legends, and numbered split digraphs.
+- [x] 28.6 Correct the `wanted` seed spelling-map typo and audit all 274 unique course words for complete curated coverage.
+- [x] 28.7 Add backend and frontend regressions for simple vowels/consonants, teams, split digraphs, tricky words, heuristic confidence, and hidden encoding answers.
+- [x] 28.8 Pass server image build, runtime API smoke tests, and authenticated desktop/mobile visual verification before marking rollout complete.

@@ -8,6 +8,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from ..data.phonics_audio import CREDIT, human_audio_for, human_audio_sequence_for
+from ..data.phonics_hints import sound_hint_for
 from .database import Base
 
 
@@ -57,6 +58,7 @@ class PhonicsRule(Base):
             "title": self.title,
             "grapheme": self.grapheme,
             "phoneme": self.phoneme,
+            "sound_hint": sound_hint_for(self.phoneme),
             "rule_type": self.rule_type,
             "rule_summary": self.rule_summary,
             "teacher_tip": self.teacher_tip,
@@ -111,17 +113,20 @@ class PhonicsWord(Base):
     rule = relationship("PhonicsRule", back_populates="words")
 
     def to_dict(self):
+        phonemes = self.phoneme_segments.split("|")
+        spoken = [phoneme.strip("/") for phoneme in phonemes if phoneme and phoneme != "/∅/"]
         return {
             "id": self.id,
             "rule_id": self.rule_id,
             "word": self.word,
             "meaning": self.meaning,
-            "phoneme_segments": self.phoneme_segments.split("|"),
+            "phoneme_segments": phonemes,
             "grapheme_segments": self.grapheme_segments.split("|"),
             "decoding_steps": self.decoding_steps.split("|"),
             "spelling_hint": self.spelling_hint,
             "difficulty": self.difficulty,
             "is_tricky": self.is_tricky,
+            "word_ipa": f"/{''.join(spoken)}/",
         }
 
 

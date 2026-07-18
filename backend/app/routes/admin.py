@@ -4,10 +4,12 @@ from sqlalchemy.orm import Session
 
 from ..models.database import get_db
 from ..models.user import User
+from ..models.auth import PasswordResetRequest
 from ..schemas.user import (
     AdminAccountRoleUpdate,
     AdminAccountStatusUpdate,
     AdminPasswordReset,
+    AdminPasswordResetRequestResponse,
     AdminUserListResponse,
     UserResponse,
 )
@@ -62,6 +64,36 @@ async def get_all_users(
     )
 
 
+@router.get(
+    "/password-reset-requests",
+    response_model=list[AdminPasswordResetRequestResponse],
+    summary="查看待处理的密码找回申请",
+)
+async def get_password_reset_requests(
+    admin_user: UserResponse = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(PasswordResetRequest, User)
+        .join(User, User.id == PasswordResetRequest.user_id)
+        .filter(PasswordResetRequest.status.in_(("pending", "sent", "expired")))
+        .order_by(PasswordResetRequest.requested_at.desc())
+        .limit(100)
+        .all()
+    )
+    return [
+        AdminPasswordResetRequestResponse(
+            id=request.id,
+            user_id=user.id,
+            username=user.username,
+            email=user.email,
+            full_name=user.full_name,
+            status=request.status,
+            requested_at=request.requested_at,
+            expires_at=request.expires_at,
+        )
+        for request, user in rows
+    ]
 def get_managed_user(user_id: int, db: Session) -> User:
     user = db.get(User, user_id)
     if not user:
@@ -84,6 +116,8 @@ async def set_user_status(
     user = get_managed_user(user_id, db)
     user.is_active = payload.is_active
     db.commit()
+    if not payload.is_active:
+        UserService(db).revoke_all_sessions(user_id, detail="account_disabled")
     db.refresh(user)
     return UserResponse.model_validate(user)
 
@@ -114,7 +148,10 @@ async def reset_user_password(
     if user_id == admin_user.id:
         raise HTTPException(status_code=400, detail="请在个人设置中修改自己的密码")
     get_managed_user(user_id, db)
-    UserService(db).reset_password_by_admin(user_id, payload.new_password)
+    try:
+        UserService(db).reset_password_by_admin(user_id, payload.new_password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"message": "密码已重置"}
 
 

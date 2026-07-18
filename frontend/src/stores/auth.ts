@@ -9,7 +9,6 @@ export interface User {
   email: string
   full_name: string
   age: number
-  current_level: number
   total_learned: number
   study_days: number
   total_study_time: number
@@ -29,7 +28,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   // 计算属性
   const isAuthenticated = computed(() => !!user.value && apiUtils.isAuthenticated())
-  const userLevel = computed(() => user.value?.current_level || 1)
   const userProgress = computed(() => ({
     totalLearned: user.value?.total_learned || 0,
     studyDays: user.value?.study_days || 0,
@@ -44,26 +42,15 @@ export const useAuthStore = defineStore('auth', () => {
       error.value = null
 
       const response = await authAPI.login(credentials)
-      const { access_token, refresh_token, user: userData } = response.data
+      const { access_token, user: userData } = response.data
 
-      // 保存token和用户信息
       apiUtils.setAuthToken(access_token)
-      apiUtils.setRefreshToken(refresh_token)
       apiUtils.setUserInfo(userData)
       user.value = userData
 
       return { success: true }
     } catch (err: any) {
-      console.error('=== authStore.login 错误详情 ===')
-      console.error('完整错误对象:', err)
-      console.error('err.response:', err.response)
-      console.error('err.response?.data:', err.response?.data)
-      console.error('err.response?.data?.detail:', err.response?.data?.detail)
-      console.error('err.message:', err.message)
-
       error.value = err.response?.data?.detail || '登录失败'
-      console.error('设置的错误信息:', error.value)
-
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -81,16 +68,13 @@ export const useAuthStore = defineStore('auth', () => {
       isLoading.value = true
       error.value = null
 
-      const response = await authAPI.register(userData)
-      const newUser = response.data
+      await authAPI.register(userData)
 
       // 注册成功后自动登录
-      const loginResult = await login({
+      return await login({
         username: userData.username,
         password: userData.password
       })
-
-      return loginResult
     } catch (err: any) {
       error.value = err.response?.data?.detail || '注册失败'
       return { success: false, error: error.value }
@@ -99,9 +83,10 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  const logout = () => {
+  const logout = async () => {
     user.value = null
-    authAPI.logout()
+    await authAPI.logout()
+    window.location.href = '/login'
   }
 
   const getCurrentUser = async () => {
@@ -114,9 +99,6 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = response.data
       apiUtils.setUserInfo(response.data)
 
-      // 强制刷新用户进度数据
-      await refreshUserProgress()
-
       return { success: true }
     } catch (err: any) {
       error.value = err.response?.data?.detail || '获取用户信息失败'
@@ -128,7 +110,6 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       if (!user.value) return
 
-      // 重新获取最新的用户信息
       const response = await authAPI.getCurrentUser()
       if (response.data) {
         user.value = { ...user.value, ...response.data }
@@ -170,6 +151,8 @@ export const useAuthStore = defineStore('auth', () => {
         current_password: currentPassword,
         new_password: newPassword,
       })
+      authAPI.clearLocal()
+      user.value = null
       return { success: true }
     } catch (err: any) {
       error.value = err.response?.data?.detail || '修改密码失败'
@@ -179,11 +162,16 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  // 初始化用户信息（从本地存储恢复）
-  const initializeAuth = () => {
-    const savedUser = apiUtils.getUserInfo()
-    if (savedUser && apiUtils.isAuthenticated()) {
-      user.value = savedUser
+  // 刷新令牌仅存在 HttpOnly Cookie；页面重载时换取新的内存访问令牌。
+  const initializeAuth = async () => {
+    try {
+      const session = await authAPI.refreshToken()
+      apiUtils.setAuthToken(session.access_token)
+      apiUtils.setUserInfo(session.user)
+      user.value = session.user
+    } catch {
+      authAPI.clearLocal()
+      user.value = null
     }
   }
 
@@ -192,17 +180,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    // 状态
     user,
     isLoading,
     error,
-
-    // 计算属性
     isAuthenticated,
-    userLevel,
     userProgress,
-
-    // 动作
     login,
     register,
     logout,

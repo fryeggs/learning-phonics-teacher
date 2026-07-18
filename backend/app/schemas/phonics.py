@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field
 class StartPhonicsSessionRequest(BaseModel):
     session_type: str = Field("adaptive", description="adaptive or review")
     target_count: int = Field(10, ge=1, le=60)
+    learner_stage: str = Field("auto", pattern=r"^(auto|new|some|confident)$")
+    self_report: Optional[str] = Field(None, max_length=40)
 
 
 class SubmitPhonicsAnswerRequest(BaseModel):
@@ -26,3 +28,4 @@ class PronunciationAttemptRequest(BaseModel):
 class CompleteFoundationSoundRequest(BaseModel):
     heard_count: int = Field(..., ge=1, le=20)
     repetition_count: int = Field(..., ge=3, le=20)
+    blend_completed: bool = False

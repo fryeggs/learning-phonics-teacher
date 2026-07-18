@@ -24,11 +24,11 @@
         <form class="settings-form security" @submit.prevent="savePassword">
           <div class="section-heading">
             <h2>修改密码</h2>
-            <p>必须先验证当前密码；修改后请使用新密码登录。</p>
+            <p>至少 12 个字符；修改成功后，所有设备都需要使用新密码重新登录。</p>
           </div>
           <label>当前密码<input v-model="password.current" type="password" autocomplete="current-password" required /></label>
-          <label>新密码<input v-model="password.next" type="password" autocomplete="new-password" minlength="8" required /></label>
-          <label>确认新密码<input v-model="password.confirm" type="password" autocomplete="new-password" minlength="8" required /></label>
+          <label>新密码<input v-model="password.next" type="password" autocomplete="new-password" minlength="12" required /></label>
+          <label>确认新密码<input v-model="password.confirm" type="password" autocomplete="new-password" minlength="12" required /></label>
           <div class="actions">
             <el-button native-type="submit" :loading="authStore.isLoading">修改密码</el-button>
           </div>
@@ -50,7 +50,7 @@
             <el-slider v-model="preferences.dailyGoal" :min="5" :max="60" :step="5" show-stops />
           </label>
           <div class="switch-row">
-            <span><b>显示国际音标</b><small>关闭后仍显示字母组合和中文指导。</small></span>
+            <span><b>突出显示国际音标</b><small>音标始终保留；关闭后只降低视觉强调，不会隐藏。</small></span>
             <el-switch v-model="preferences.showIpa" />
           </div>
           <div class="preview">
@@ -66,11 +66,13 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
 import AudioPlayer from '@/components/AudioPlayer.vue'
 import { useAuthStore } from '@/stores/auth'
 import { usePreferencesStore } from '@/stores/preferences'
 
 const authStore = useAuthStore()
+const router = useRouter()
 const preferences = usePreferencesStore()
 const activeTab = ref('account')
 const profile = reactive({ full_name: '', email: '', age: 9 })
@@ -94,8 +96,8 @@ const savePassword = async () => {
     ElMessage.error('两次输入的新密码不一致')
     return
   }
-  if (password.next.length < 8) {
-    ElMessage.error('新密码至少需要 8 个字符')
+  if (password.next.length < 12) {
+    ElMessage.error('新密码至少需要 12 个字符')
     return
   }
   const result = await authStore.changePassword(password.current, password.next)
@@ -106,7 +108,8 @@ const savePassword = async () => {
   password.current = ''
   password.next = ''
   password.confirm = ''
-  ElMessage.success('密码修改成功')
+  ElMessage.success('密码修改成功，请重新登录')
+  await router.push('/login')
 }
 </script>
 

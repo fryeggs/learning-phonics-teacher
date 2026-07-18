@@ -11,6 +11,7 @@ export interface PhonicsWord {
   decoding_steps: string[]
   spelling_hint: string
   difficulty: number
+  word_ipa: string
 }
 
 export interface PhonicsRule {
@@ -22,6 +23,7 @@ export interface PhonicsRule {
   title: string
   grapheme: string
   phoneme: string
+  sound_hint: string
   rule_type: string
   rule_summary: string
   teacher_tip: string
@@ -59,24 +61,49 @@ export interface StudyItem {
   sound_map: Array<{
     grapheme: string
     phoneme: string
+    sound_hint: string
     role: string
     role_label: string
   }>
+  word_ipa: string
   blend_text: string
   spelling_hint: string
   prompt_type: string
   prompt: string
   expected_answer: string
+  practice_kind: string
+  lesson_stage: string
+  is_scaffolded: boolean
+  used_hint_required: boolean
+  repair_id?: string
+  repair_phase?: 'guided' | 'independent_check'
+  repair_source_word?: string
+  story?: {
+    id: string
+    title: string
+    sentences: string[]
+    heart_words: string[]
+    teacher_note: string
+    word_help: Record<string, {
+      word: string
+      is_heart_word: boolean
+      message: string
+      sound_map: StudyItem['sound_map']
+      word_ipa: string | null
+      blend_text: string
+    }>
+  }
   answer_choices?: Array<{
     value: string
-    phoneme: string
-    grapheme: string
-    anchor_word: string
-    anchor_meaning: string
-    sound_audio_url: string | null
-    sound_audio_kind: 'human-recording' | 'anchor-word-only'
-    sound_audio_urls: string[]
-    sound_playback_kind: 'human-recording' | 'human-sequence' | 'anchor-word' | 'whole-word'
+    label?: string
+    phoneme?: string
+    grapheme?: string
+    anchor_word?: string
+    anchor_meaning?: string
+    sound_audio_url?: string | null
+    sound_audio_kind?: 'human-recording' | 'anchor-word-only'
+    sound_audio_urls?: string[]
+    sound_playback_kind?: 'human-recording' | 'human-sequence' | 'anchor-word' | 'whole-word'
   }>
 }
 
@@ -85,16 +112,56 @@ export interface TeacherFeedback {
   teacher_explanation: string
   next_step: string
   focused_review: string | null
+  focused_segment: StudyItem['sound_map'][number] | null
+}
+
+export interface CompletionSummary {
+  total_items: number
+  correct_answers: number
+  accuracy_rate: number
+  independent_items: number
+  independent_correct_answers: number
+  independent_accuracy_rate: number
+  guided_retries: number
+  repair_attempted: number
+  repair_checks_completed: number
+  repaired_errors: number
+  unresolved_errors: number
+  repair_details: Array<{
+    source_words: string[]
+    check_word: string | null
+    status: 'passed' | 'needs_review'
+  }>
+  recommendations: string[]
 }
 
 export interface FoundationSoundItem {
   rule_id: number
   grapheme: string
   phoneme: string
+  sound_hint: string
   sound_audio_urls: string[]
   sound_playback_kind: 'human-recording'
   anchor_word: string
   anchor_meaning: string
+  quick_blend: {
+    word: string
+    meaning: string
+    grapheme_segments: string[]
+    phoneme_segments: string[]
+    word_ipa: string
+    sound_map: StudyItem['sound_map']
+    word_chain: {
+      from_word: string
+      from_grapheme_segments: string[]
+      from_phoneme_segments: string[]
+      changed_index: number
+      before_grapheme: string
+      before_phoneme: string
+      after_grapheme: string
+      after_phoneme: string
+    } | null
+  } | null
   heard_count: number
   repetition_count: number
   completed: boolean
@@ -113,11 +180,15 @@ export interface WordAnalysisMatch {
   grapheme: string
   text: string
   phoneme: string
+  sound_hint: string
   rule_title: string
   rule_summary: string
   teacher_tip: string
   rule_type: string
   possible_phonemes: string[]
+  role: string
+  role_label: string
+  positions?: number[]
   start: number
   end: number
 }
@@ -129,10 +200,15 @@ export interface WordAnalysis {
   coverage_percent: number
   is_tricky: boolean
   confidence: 'high' | 'review' | 'tricky'
+  pronunciation_hint: string | null
+  approximation_note: string
+  word_ipa: string | null
+  blend_text: string
   syllable_count_hint: number
   syllable_steps: string[]
   teacher_steps: string[]
   spelling_steps: string[]
+  analysis_source: 'curated-course-word' | 'rule-heuristic'
 }
 
 export const useLearningStore = defineStore('learning', () => {
@@ -145,13 +221,16 @@ export const useLearningStore = defineStore('learning', () => {
   const currentSession = ref<any>(null)
   const currentItem = ref<StudyItem | null>(null)
   const pendingNextItem = ref<StudyItem | null>(null)
-  const pendingCompletionSummary = ref<any>(null)
+  const pendingCompletionSummary = ref<CompletionSummary | null>(null)
   const lastFeedback = ref<TeacherFeedback | null>(null)
-  const completionSummary = ref<any>(null)
+  const completionSummary = ref<CompletionSummary | null>(null)
   const pronunciationSummary = ref<any>(null)
   const foundationStatus = ref<FoundationStatus | null>(null)
   const isLoading = ref(false)
   const error = ref<string | null>(null)
+  let activeRequests = 0
+  let searchRequestSequence = 0
+  let analysisRequestSequence = 0
 
   const hasActiveSession = computed(() => !!currentSession.value && !!currentItem.value)
   const sessionProgress = computed(() => currentSession.value?.progress || null)
@@ -159,6 +238,7 @@ export const useLearningStore = defineStore('learning', () => {
 
   const run = async <T>(action: () => Promise<T>, fallback: string): Promise<{ success: boolean; data?: T; error?: string }> => {
     try {
+      activeRequests += 1
       isLoading.value = true
       error.value = null
       const data = await action()
@@ -167,7 +247,8 @@ export const useLearningStore = defineStore('learning', () => {
       error.value = err.response?.data?.detail || fallback
       return { success: false, error: error.value || fallback }
     } finally {
-      isLoading.value = false
+      activeRequests = Math.max(0, activeRequests - 1)
+      isLoading.value = activeRequests > 0
     }
   }
 
@@ -202,29 +283,49 @@ export const useLearningStore = defineStore('learning', () => {
     return foundationStatus.value
   }, '加载起步声音课失败')
 
-  const completeFoundationSound = async (ruleId: number, heardCount: number, repetitionCount: number) => run(async () => {
+  const completeFoundationSound = async (
+    ruleId: number,
+    heardCount: number,
+    repetitionCount: number,
+    blendCompleted: boolean,
+  ) => run(async () => {
     const response = await phonicsAPI.completeFoundationSound(ruleId, {
       heard_count: heardCount,
       repetition_count: repetitionCount,
+      blend_completed: blendCompleted,
     })
     foundationStatus.value = response.data
     return foundationStatus.value
   }, '保存起步声音练习失败')
 
-  const searchRules = async (query: string) => run(async () => {
-    const response = await phonicsAPI.search(query)
-    searchResults.value = response.data.results
-    return searchResults.value
-  }, '搜索自然拼读规则失败')
+  const searchRules = async (query: string) => {
+    const request = ++searchRequestSequence
+    return run(async () => {
+      const response = await phonicsAPI.search(query)
+      if (request === searchRequestSequence) searchResults.value = response.data.results
+      return response.data.results as PhonicsRule[]
+    }, '搜索自然拼读规则失败')
+  }
 
-  const analyzeWord = async (word: string) => run(async () => {
-    const response = await phonicsAPI.analyze(word)
-    wordAnalysis.value = response.data
-    return wordAnalysis.value
-  }, '分析英文单词失败')
+  const analyzeWord = async (word: string) => {
+    const request = ++analysisRequestSequence
+    return run(async () => {
+      const response = await phonicsAPI.analyze(word)
+      if (request === analysisRequestSequence) wordAnalysis.value = response.data
+      return response.data as WordAnalysis
+    }, '分析英文单词失败')
+  }
 
-  const startStudySession = async (sessionType = 'adaptive', targetCount = 10) => run(async () => {
-    const response = await phonicsAPI.startSession({ session_type: sessionType, target_count: targetCount })
+  const startStudySession = async (
+    sessionType = 'adaptive',
+    targetCount = 10,
+    profile: { learner_stage?: 'auto' | 'new' | 'some' | 'confident'; self_report?: string } = {},
+  ) => run(async () => {
+    const response = await phonicsAPI.startSession({
+      session_type: sessionType,
+      target_count: targetCount,
+      ...profile,
+    })
     currentSession.value = response.data
     currentItem.value = response.data.current_item
     lastFeedback.value = null
@@ -308,6 +409,14 @@ export const useLearningStore = defineStore('learning', () => {
   }
 
   const clearWordAnalysis = () => {
+    analysisRequestSequence += 1
+    wordAnalysis.value = null
+  }
+
+  const clearSearchState = () => {
+    searchRequestSequence += 1
+    analysisRequestSequence += 1
+    searchResults.value = []
     wordAnalysis.value = null
   }
 
@@ -346,6 +455,7 @@ export const useLearningStore = defineStore('learning', () => {
     continueSession,
     endSession,
     clearWordAnalysis,
+    clearSearchState,
     clearError
   }
 })

@@ -6,11 +6,7 @@
 
 from .database import Base, engine, SessionLocal, get_db
 from .user import User
-from .character import Character
-from .learning_record import LearningRecord
-from .sentence import Sentence
-from .game_record import GameRecord
-from .recycle_bin import RecycleBin
+from .auth import AuthAuditEvent, AuthSession, PasswordResetRequest
 from .phonics import (
     PhonicsCertificationEvidence,
     PhonicsDailyActivity,
@@ -30,11 +26,9 @@ __all__ = [
     "SessionLocal",
     "get_db",
     "User",
-    "Character",
-    "LearningRecord",
-    "Sentence",
-    "GameRecord",
-    "RecycleBin",
+    "AuthSession",
+    "PasswordResetRequest",
+    "AuthAuditEvent",
     "PhonicsRule",
     "PhonicsWord",
     "PhonicsProgress",

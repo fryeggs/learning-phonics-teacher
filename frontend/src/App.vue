@@ -40,7 +40,7 @@ html, body {
 
 /* 全局容器宽度重置 */
 .container, .main-container, .header-container, .footer-container,
-.dashboard, .characters-page, .study-page, .page-container {
+.dashboard, .study-page, .page-container {
   width: 100% !important;
   max-width: none !important;
 }

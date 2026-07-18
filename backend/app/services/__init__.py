@@ -3,12 +3,10 @@
 业务逻辑服务包初始化文件
 """
 
-from .character_service import CharacterService
 from .user_service import UserService
-from .learning_service import LearningService
+from .phonics_service import PhonicsService
 
 __all__ = [
-    "CharacterService",
-    "UserService", 
-    "LearningService"
+    "UserService",
+    "PhonicsService"
 ]

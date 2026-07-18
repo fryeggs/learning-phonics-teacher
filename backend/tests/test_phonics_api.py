@@ -155,11 +155,25 @@ def test_foundation_api_validates_persists_and_isolates_users():
     )
     assert rejected.status_code == 400
 
-    for item in repeated.json()["items"]:
-        client.post(
+    starter_items = repeated.json()["items"]
+    t_item = next(item for item in starter_items if item["grapheme"] == "t")
+    missing_blend = client.post(
+        f"/api/phonics/foundation/{t_item['rule_id']}/complete",
+        json={"heard_count": 1, "repetition_count": 3, "blend_completed": False},
+    )
+    assert missing_blend.status_code == 400
+    assert "动手拼词" in missing_blend.json()["detail"]
+
+    for item in starter_items:
+        response = client.post(
             f"/api/phonics/foundation/{item['rule_id']}/complete",
-            json={"heard_count": 1, "repetition_count": 3},
+            json={
+                "heard_count": 1,
+                "repetition_count": 3,
+                "blend_completed": bool(item["quick_blend"]),
+            },
         )
+        assert response.status_code == 200
     allowed_teacher = client.post(
         "/api/phonics/session/start",
         json={"session_type": "teacher", "target_count": 1},

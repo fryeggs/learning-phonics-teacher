@@ -24,12 +24,13 @@
         </label>
         <label>
           密码
-          <input v-model="form.password" type="password" required />
+          <input v-model="form.password" type="password" autocomplete="new-password" minlength="12" required />
         </label>
         <label>
           确认密码
-          <input v-model="form.confirmPassword" type="password" required />
+          <input v-model="form.confirmPassword" type="password" autocomplete="new-password" minlength="12" required />
         </label>
+        <small class="password-tip">密码至少 12 个字符，且不要包含完整用户名或邮箱。</small>
         <button type="submit" :disabled="authStore.isLoading">
           {{ authStore.isLoading ? '正在创建...' : '创建账号' }}
         </button>
@@ -68,6 +69,10 @@ const handleRegister = async () => {
   authStore.clearError()
   if (form.password !== form.confirmPassword) {
     localError.value = '两次输入的密码不一致。'
+    return
+  }
+  if (form.password.length < 12) {
+    localError.value = '密码至少需要 12 个字符。'
     return
   }
   const result = await authStore.register({
@@ -148,6 +153,11 @@ button {
   color: #fff;
   font-weight: 700;
   cursor: pointer;
+}
+
+.password-tip {
+  grid-column: 1 / -1;
+  color: #64748b;
 }
 
 @media (max-width: 620px) {

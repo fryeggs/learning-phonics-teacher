@@ -48,3 +48,16 @@ test('router exposes no legacy recycle bin or achievement pages', async () => {
     assert.doesNotMatch(router, new RegExp(legacy))
   }
 })
+
+test('parallel learning requests keep loading visible and stale searches cannot overwrite new results', async () => {
+  const store = await source('../src/stores/learning.ts')
+  const rules = await source('../src/views/Rules.vue')
+
+  assert.match(store, /activeRequests \+= 1/)
+  assert.match(store, /activeRequests > 0/)
+  assert.match(store, /searchRequestSequence/)
+  assert.match(store, /analysisRequestSequence/)
+  assert.match(store, /request === searchRequestSequence/)
+  assert.match(store, /request === analysisRequestSequence/)
+  assert.match(rules, /clearSearchState/)
+})

@@ -19,6 +19,21 @@ UNIT_ORDER = [
 
 STARTER_RULE_KEYS = ["s", "a", "t", "p", "i", "n", "m", "d"]
 
+# The first independent word lessons must stay inside the eight sounds that
+# children have already heard in the foundation loop.  Keep at least three
+# words per rule so decoding and encoding can both collect transfer evidence
+# without quietly introducing a later vowel or consonant.
+STARTER_PRACTICE_WORDS = {
+    "s": ["sit", "sad", "sat"],
+    "a": ["sat", "man", "ant"],
+    "t": ["tap", "sat", "mat"],
+    "p": ["pat", "pin", "nap"],
+    "i": ["it", "sit", "pin"],
+    "n": ["nap", "pin", "man"],
+    "m": ["man", "map", "mat"],
+    "d": ["dad", "did", "dim"],
+}
+
 TEACHING_UNIT_ORDER = [
     "consonants-1",
     "consonants-2",
@@ -85,28 +100,28 @@ RULE_GRAPHEMES = {
 }
 
 RULE_DETAILS = {
-    "p": ("/p/", "consonant", ["pat", "pen", "pig"]),
+    "p": ("/p/", "consonant", ["pat", "pen", "pig", "pin", "nap"]),
     "b": ("/b/", "consonant", ["bat", "bed", "bug"]),
-    "t": ("/t/", "consonant", ["top", "ten", "tap"]),
-    "d": ("/d/", "consonant", ["dog", "dig", "dad"]),
+    "t": ("/t/", "consonant", ["top", "ten", "tap", "sat", "mat"]),
+    "d": ("/d/", "consonant", ["dog", "dig", "dad", "did", "dim", "mad"]),
     "c/k": ("/k/", "consonant", ["cat", "kid", "kit"]),
     "g": ("/g/", "consonant", ["gum", "gap", "get"]),
     "f": ("/f/", "consonant", ["fan", "fig", "fun"]),
     "v": ("/v/", "consonant", ["van", "vet", "vest"]),
-    "s": ("/s/", "consonant", ["sun", "sit", "sad"]),
+    "s": ("/s/", "consonant", ["sun", "sit", "sad", "sat"]),
     "z": ("/z/", "consonant", ["zip", "zoo", "buzz"]),
     "h": ("/h/", "consonant", ["hat", "hot", "hen"]),
-    "m": ("/m/", "consonant", ["man", "map", "mop"]),
-    "n": ("/n/", "consonant", ["net", "nap", "nut"]),
+    "m": ("/m/", "consonant", ["man", "map", "mop", "mat"]),
+    "n": ("/n/", "consonant", ["net", "nap", "nut", "pin", "man"]),
     "l": ("/l/", "consonant", ["leg", "lip", "log"]),
     "r": ("/r/", "consonant", ["rat", "run", "red"]),
     "j": ("/j/", "consonant", ["jam", "jet", "jog"]),
     "y": ("/y/", "consonant", ["yes", "yet", "yap"]),
     "w": ("/w/", "consonant", ["wet", "win", "web"]),
     "qu": ("/kw/", "consonant-digraph", ["quiz", "quit", "quick"]),
-    "a": ("/a/", "short-vowel", ["rat", "man", "ant"]),
+    "a": ("/a/", "short-vowel", ["rat", "man", "ant", "sat"]),
     "e": ("/e/", "short-vowel", ["egg", "elf", "sled"]),
-    "i": ("/i/", "short-vowel", ["it", "sit", "milk"]),
+    "i": ("/i/", "short-vowel", ["it", "sit", "milk", "pin", "pit"]),
     "o": ("/o/", "short-vowel", ["on", "hot", "box"]),
     "u": ("/u/", "short-vowel", ["bug", "bus", "cup"]),
     "short-y": ("/i/", "short-vowel", ["gym", "myth", "system"]),
@@ -159,7 +174,7 @@ RULE_DETAILS = {
     "ow-out": ("/ow/", "vowel-team", ["cow", "town", "brown"]),
     "oi": ("/oy/", "vowel-team", ["coin", "soil", "point"]),
     "oy": ("/oy/", "vowel-team", ["boy", "toy", "enjoy"]),
-    "au": ("/aw/", "vowel-team", ["haul", "sauce", "August"]),
+    "au": ("/aw/", "vowel-team", ["haul", "sauce", "August", "claude"]),
     "aw": ("/aw/", "vowel-team", ["saw", "claw", "yawn"]),
     "ea-short": ("/e/", "vowel-team-alternative", ["bread", "head", "ready"]),
     "air": ("/air/", "vowel-team", ["chair", "fair", "hair"]),
@@ -251,6 +266,7 @@ WORD_SOUND_OVERRIDES = {
     "baby": [("b", "/b/"), ("a", "/eɪ/"), ("b", "/b/"), ("y", "/iː/")],
     "buzz": [("b", "/b/"), ("u", "/ʌ/"), ("zz", "/z/")],
     "called": [("c", "/k/"), ("a", "/ɔ/"), ("ll", "/l/"), ("ed", "/d/")],
+    "claude": [("c", "/k/"), ("l", "/l/"), ("au", "/ɔː/"), ("d", "/d/"), ("e", "/∅/")],
     "city": [("c", "/s/"), ("i", "/ɪ/"), ("t", "/t/"), ("y", "/iː/")],
     "cleaned": [("c", "/k/"), ("l", "/l/"), ("ea", "/iː/"), ("n", "/n/"), ("ed", "/d/")],
     "comb": [("c", "/k/"), ("o", "/oʊ/"), ("mb", "/m/")],
@@ -297,7 +313,7 @@ WORD_SOUND_OVERRIDES = {
     "tiger": [("t", "/t/"), ("i", "/aɪ/"), ("g", "/g/"), ("er", "/ɝ/")],
     "unit": [("u", "/juː/"), ("n", "/n/"), ("i", "/ɪ/"), ("t", "/t/")],
     "vision": [("v", "/v/"), ("i", "/ɪ/"), ("sion", "/ʒən/")],
-    "wanted": [("w", "/w/"), ("o", "/ɑ/"), ("n", "/n/"), ("t", "/t/"), ("ed", "/ɪd/")],
+    "wanted": [("w", "/w/"), ("a", "/ɑ/"), ("n", "/n/"), ("t", "/t/"), ("ed", "/ɪd/")],
     "write": [("wr", "/ɹ/"), ("i_e", "/aɪ/"), ("t", "/t/")],
 }
 
@@ -310,10 +326,10 @@ MEANINGS = {
     "burn": "燃烧", "bus": "公交车", "buzz": "嗡嗡声", "cake": "蛋糕", "called": "叫作；打电话了",
     "car": "汽车", "cat": "猫", "catch": "接住", "cent": "美分", "chair": "椅子",
     "chat": "聊天", "chief": "首领", "chin": "下巴", "city": "城市", "claw": "爪子",
-    "cleaned": "清洁了", "cloud": "云", "coat": "外套", "coin": "硬币", "comb": "梳子",
+    "claude": "克劳德（人名）", "cleaned": "清洁了", "cloud": "云", "coat": "外套", "coin": "硬币", "comb": "梳子",
     "complete": "完成；完整的", "corn": "玉米", "could": "能够", "cow": "奶牛", "cube": "立方体",
     "cup": "杯子", "cute": "可爱的", "cycle": "循环；骑自行车", "dad": "爸爸", "day": "白天；一天",
-    "dear": "亲爱的", "decision": "决定", "design": "设计", "dew": "露水", "dig": "挖",
+    "dear": "亲爱的", "decision": "决定", "design": "设计", "dew": "露水", "did": "做了", "dig": "挖", "dim": "昏暗的",
     "does": "做（第三人称）", "dog": "狗", "dolphin": "海豚", "duck": "鸭子", "eat": "吃",
     "edge": "边缘", "egg": "鸡蛋", "elf": "小精灵", "enjoy": "喜欢；享受", "fair": "公平的；集市",
     "fan": "风扇", "farm": "农场", "fern": "蕨类植物", "few": "少数", "field": "田野",
@@ -329,19 +345,19 @@ MEANINGS = {
     "knee": "膝盖", "knife": "刀", "know": "知道", "lamb": "羔羊", "leaf": "叶子",
     "leg": "腿", "light": "光；轻的", "lip": "嘴唇", "little": "小的", "log": "原木",
     "look": "看", "looked": "看了", "looking": "正在看", "low": "低的", "mail": "邮件",
-    "make": "制作", "man": "男人", "map": "地图", "match": "比赛；火柴", "me": "我（宾格）",
+    "mad": "生气的", "make": "制作", "man": "男人", "map": "地图", "mat": "垫子", "match": "比赛；火柴", "me": "我（宾格）",
     "milk": "牛奶", "monkey": "猴子", "moon": "月亮", "mop": "拖把", "moth": "飞蛾",
     "much": "许多", "mule": "骡子", "music": "音乐", "my": "我的", "myth": "神话",
     "name": "名字", "nap": "小睡", "nation": "国家", "nature": "自然", "near": "附近的",
     "neck": "脖子", "needed": "需要了", "net": "网", "new": "新的", "night": "夜晚",
     "no": "不；没有", "note": "笔记", "nurse": "护士", "nut": "坚果", "on": "在……上；开启",
     "one": "一", "open": "打开；开放的", "pat": "轻拍", "pen": "钢笔", "people": "人们",
-    "phone": "电话", "picture": "图片", "piece": "一片；一件", "pig": "猪", "pilot": "飞行员",
+    "phone": "电话", "picture": "图片", "piece": "一片；一件", "pig": "猪", "pilot": "飞行员", "pin": "别针", "pit": "小坑",
     "pink": "粉色", "play": "玩", "played": "玩了", "point": "点；指向", "pupil": "学生；瞳孔",
     "quick": "快的", "quit": "退出", "quiz": "小测验", "rain": "雨", "rat": "老鼠",
     "ready": "准备好的", "red": "红色", "right": "右边；正确的", "ring": "戒指；铃声", "road": "道路",
     "robot": "机器人", "room": "房间", "rope": "绳子", "rose": "玫瑰", "round": "圆的；一轮",
-    "run": "跑", "sad": "难过的", "said": "说了", "sauce": "酱汁", "saw": "看见了；锯子",
+    "run": "跑", "sad": "难过的", "said": "说了", "sat": "坐下了", "sauce": "酱汁", "saw": "看见了；锯子",
     "scene": "场景", "see": "看见", "ship": "船", "shirt": "衬衫", "shop": "商店",
     "should": "应该", "sign": "标志；签名", "silent": "安静的；不发音的", "singing": "正在唱歌", "sink": "水槽；下沉",
     "sit": "坐", "six": "六", "sky": "天空", "sled": "雪橇", "snow": "雪",
@@ -460,15 +476,12 @@ def build_seed_rules():
                         "grapheme_segments": "|".join(grapheme_segments),
                         "decoding_steps": "|".join(
                             [
-                                "从左到右看清每一个字母或字母组合。",
-                                *[
-                                    f"{segment} 表示声音 {sound}。" if sound != "/∅/" else f"{segment} 在这里不发音。"
-                                    for segment, sound in sound_map
-                                ],
-                                f"把 {' '.join(phoneme_segments)} 连起来，读出 {word}。",
+                                f"看块：{' · '.join(grapheme_segments)}。",
+                                "说音：点着每个字母块只发一个音，辅音后不加“呃”。",
+                                f"连读：按顺序把 {sum(sound != '/∅/' for sound in phoneme_segments)} 个声音滑在一起，读出 {word}。",
                             ]
                         ),
-                        "spelling_hint": f"听到 {phoneme} 时，在 {word} 中要写成 {grapheme}。",
+                        "spelling_hint": f"听词 → 拆音 → 写块：{' · '.join(grapheme_segments)}。",
                         "difficulty": max(1, min(5, 1 + len(word) // 4)),
                         "is_tricky": rule_type == "tricky-word",
                     }

@@ -7,13 +7,28 @@
 
       <form class="auth-form" @submit.prevent="handleLogin">
         <label>
-          用户名
-          <input v-model="loginForm.username" type="text" autocomplete="username" required />
+          用户名或邮箱
+          <input v-model="loginForm.username" type="text" autocomplete="username" autofocus required />
         </label>
         <label>
           密码
-          <input v-model="loginForm.password" type="password" autocomplete="current-password" required />
+          <span class="password-field">
+            <input
+              v-model="loginForm.password"
+              :type="showPassword ? 'text' : 'password'"
+              autocomplete="current-password"
+              @keyup="updateCapsLock"
+              @keydown="updateCapsLock"
+              @blur="capsLockOn = false"
+              required
+            />
+            <button class="visibility" type="button" @click="showPassword = !showPassword">
+              {{ showPassword ? '隐藏' : '显示' }}
+            </button>
+          </span>
+          <small v-if="capsLockOn" class="field-warning">大写锁定已开启</small>
         </label>
+        <router-link class="forgot-link" to="/forgot-password">忘记密码？</router-link>
         <button type="submit" :disabled="authStore.isLoading">
           {{ authStore.isLoading ? '正在登录...' : '登录' }}
         </button>
@@ -37,6 +52,8 @@ import { useAuthStore } from '@/stores/auth'
 const router = useRouter()
 const authStore = useAuthStore()
 const localError = ref<string | null>(null)
+const showPassword = ref(false)
+const capsLockOn = ref(false)
 
 const loginForm = reactive({
   username: '',
@@ -59,6 +76,10 @@ const handleLogin = async () => {
   } else {
     localError.value = result.error || '登录失败。'
   }
+}
+
+const updateCapsLock = (event: KeyboardEvent) => {
+  capsLockOn.value = event.getModifierState('CapsLock')
 }
 </script>
 
@@ -113,6 +134,34 @@ input {
   border-radius: 8px;
   padding: 12px;
   font: inherit;
+}
+
+.password-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
+}
+
+.password-field input {
+  min-width: 0;
+  border-radius: 8px 0 0 8px;
+}
+
+.visibility {
+  border-radius: 0 8px 8px 0;
+  padding-inline: 14px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.forgot-link {
+  justify-self: end;
+  color: #0369a1;
+  font-weight: 700;
+}
+
+.field-warning {
+  color: #b45309;
 }
 
 button {

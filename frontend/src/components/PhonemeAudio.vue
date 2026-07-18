@@ -24,7 +24,7 @@ const props = withDefaults(defineProps<{
   label: '听这个音',
   title: '播放这个音本身'
 })
-const emit = defineEmits<{ played: [] }>()
+const emit = defineEmits<{ played: []; finished: [] }>()
 
 const isLoading = ref(false)
 const isPlaying = ref(false)
@@ -57,7 +57,10 @@ const playNext = async () => {
   audio.onended = () => {
     currentIndex += 1
     if (currentIndex < sources.length) void playNext()
-    else stop()
+    else {
+      stop()
+      emit('finished')
+    }
   }
   audio.onerror = () => {
     stop()

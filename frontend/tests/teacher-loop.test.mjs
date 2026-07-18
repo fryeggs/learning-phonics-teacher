@@ -30,11 +30,50 @@ test('foundation sounds gate word sessions and require guided playback', async (
   assert.match(store, /loadFoundation/)
   assert.match(store, /completeFoundationSound/)
   assert.match(study, /foundationItem/)
-  assert.match(study, /@played="markFoundationHeard"/)
-  assert.match(study, /跟读 3 次/)
+  assert.match(study, /@finished="markFoundationSoundHeard"/)
+  assert.match(study, /:disabled="!foundationSoundHeard"/)
+  assert.match(study, /@finished="markFoundationWordHeard"/)
+  assert.match(study, /foundationSoundHeard\.value && foundationWordHeard\.value/)
+  assert.match(study, /quick_blend/)
+  assert.match(study, /WordChainBuilder/)
+  assert.match(study, /foundationBlendReady/)
+  assert.match(study, /foundationBlendCompleted\.value/)
+  assert.match(study, /亲手证明你听出了这个词/)
+  assert.match(study, /@assessed="recordFoundationAssessment"/)
+  assert.match(study, /真实开麦/)
+  assert.doesNotMatch(study, /@click="recordFoundationRepetition"/)
   assert.match(study, /完成这个音/)
   assert.match(study, /loadFoundation/)
   assert.match(study, /foundationStatus\?\.is_complete/)
+})
+
+test('foundation word chain changes one sound and hides the target until success', async () => {
+  const [wordChain, study, store, api] = await Promise.all([
+    source('../src/components/WordChainBuilder.vue'),
+    source('../src/views/Study.vue'),
+    source('../src/stores/learning.ts'),
+    source('../src/services/api.ts'),
+  ])
+
+  assert.match(wordChain, /只换一个声音/)
+  assert.match(wordChain, /changed_index/)
+  assert.match(wordChain, /答案先藏起来/)
+  assert.match(wordChain, /emit\('completed', completed\.value\)/)
+  assert.match(study, /foundationItem\.quick_blend\.word_chain/)
+  assert.match(study, /foundationSpellingAnswer/)
+  assert.match(store, /blend_completed: blendCompleted/)
+  assert.match(api, /blend_completed: boolean/)
+})
+
+test('diagnostic collects a child stage before selecting questions', async () => {
+  const [diagnostic, api] = await Promise.all([
+    source('../src/views/Diagnostic.vue'),
+    source('../src/services/api.ts'),
+  ])
+
+  assert.match(diagnostic, /learnerStage/)
+  assert.match(diagnostic, /英语接触程度/)
+  assert.match(api, /learner_stage/)
 })
 
 test('daily practice goal is migrated and drives dashboard and session size', async () => {
@@ -69,7 +108,7 @@ test('pronunciation assessment is submitted as non-mastery evidence', async () =
   assert.match(dashboard, /pronunciation/)
 })
 
-test('decoding uses playable sound choices while encoding keeps typed spelling', async () => {
+test('decoding uses playable sound choices while encoding supports child-friendly tiles and typing', async () => {
   const [store, study, audio, phonemeAudio] = await Promise.all([
     source('../src/stores/learning.ts'),
     source('../src/views/Study.vue'),
@@ -83,7 +122,10 @@ test('decoding uses playable sound choices while encoding keeps typed spelling',
   assert.match(study, /PhonemeAudio/)
   assert.match(study, /听代表词/)
   assert.match(study, /听到的单词拼写/)
-  assert.match(study, /@played="markGuided"/)
+  assert.match(study, /mode="encoding"/)
+  assert.match(study, /v-model="answer"/)
+  assert.match(study, /我想用键盘直接拼写/)
+  assert.match(study, /@finished="markGuided"/)
   assert.doesNotMatch(study, /label="听这个音" @played="markGuided"/)
   assert.doesNotMatch(study, /label="听代表词"[^>]*@played="markGuided"/)
   assert.match(audio, /emit\('played'\)/)

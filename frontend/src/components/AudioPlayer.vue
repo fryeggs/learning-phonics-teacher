@@ -4,6 +4,7 @@
     :circle="!label"
     size="small"
     :loading="isLoading"
+    :disabled="disabled"
     :title="title"
     class="audio-player-btn"
     @click="speak"
@@ -27,6 +28,7 @@ const props = withDefaults(defineProps<{
   rate?: number
   pitch?: number
   type?: 'word' | 'rule' | 'sentence' | 'character' | 'pinyin' | 'meaning'
+  disabled?: boolean
 }>(), {
   title: 'Read aloud',
   label: '',
@@ -34,7 +36,7 @@ const props = withDefaults(defineProps<{
   pitch: 1,
   type: 'word'
 })
-const emit = defineEmits<{ played: [] }>()
+const emit = defineEmits<{ played: []; finished: [] }>()
 
 const isPlaying = ref(false)
 const isLoading = ref(false)
@@ -52,6 +54,11 @@ const stop = () => {
 }
 
 const speak = async () => {
+  if (props.disabled) return
+  if (isPlaying.value) {
+    stop()
+    return
+  }
   if (!('speechSynthesis' in window)) {
     ElMessage.warning({ message: '当前浏览器不支持语音朗读', duration: 1200 })
     return
@@ -69,24 +76,31 @@ const speak = async () => {
     ElMessage.error({ message: '没有找到清晰的英语教师音色，请在系统语音设置中添加英文声音', duration: 2400 })
     return
   }
-  utterance = new SpeechSynthesisUtterance(props.text)
-  utterance.lang = props.voice
-  utterance.rate = props.type === 'word' ? effectiveRate.value : Math.min(effectiveRate.value + 0.08, 1)
-  utterance.pitch = props.pitch
-  utterance.voice = selectedVoice
+  const spokenUtterance = new SpeechSynthesisUtterance(props.text)
+  utterance = spokenUtterance
+  spokenUtterance.lang = props.voice
+  spokenUtterance.rate = props.type === 'word' ? effectiveRate.value : Math.min(effectiveRate.value + 0.08, 1)
+  spokenUtterance.pitch = props.pitch
+  spokenUtterance.voice = selectedVoice
 
-  utterance.onstart = () => {
+  spokenUtterance.onstart = () => {
     isLoading.value = false
     isPlaying.value = true
     emit('played')
   }
-  utterance.onend = stop
-  utterance.onerror = () => {
+  spokenUtterance.onend = () => {
+    if (utterance !== spokenUtterance) return
     stop()
-    ElMessage.error({ message: '朗读失败', duration: 1200 })
+    emit('finished')
+  }
+  spokenUtterance.onerror = (event) => {
+    if (utterance !== spokenUtterance) return
+    const expectedStop = ['canceled', 'interrupted'].includes(event.error)
+    stop()
+    if (!expectedStop) ElMessage.error({ message: '朗读失败', duration: 1200 })
   }
 
-  window.speechSynthesis.speak(utterance)
+  window.speechSynthesis.speak(spokenUtterance)
 }
 
 onUnmounted(stop)

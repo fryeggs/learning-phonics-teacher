@@ -2,9 +2,12 @@
 import axios from 'axios'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
+let accessToken: string | null = null
+localStorage.removeItem('access_token')
 const clientConfig = {
   baseURL: API_BASE_URL,
   timeout: 10000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json'
   }
@@ -17,13 +20,13 @@ const refreshApi = axios.create(clientConfig)
 // 请求拦截器 - 添加认证token
 api.interceptors.request.use(
   async (config) => {
-    const token = localStorage.getItem('access_token')
+    const token = accessToken
     if (token) {
       // 检查token是否即将过期，如果是则尝试刷新
       if (await isTokenExpiringSoon(token)) {
         await refreshTokenIfNeeded()
         // 获取新的token
-        const newToken = localStorage.getItem('access_token')
+        const newToken = accessToken
         if (newToken) {
           config.headers.Authorization = `Bearer ${newToken}`
         }
@@ -49,21 +52,21 @@ api.interceptors.response.use(
       && error.config
       && !error.config?._retry
       && !error.config?.url?.includes('/auth/refresh')
+      && !error.config?.url?.includes('/auth/login')
     ) {
       error.config._retry = true
       // Token过期，尝试刷新token
       const refreshSuccess = await refreshTokenIfNeeded()
       if (refreshSuccess) {
         // 重新发送原请求
-        const newToken = localStorage.getItem('access_token')
+        const newToken = accessToken
         if (newToken) {
           error.config.headers.Authorization = `Bearer ${newToken}`
           return api.request(error.config)
         }
       } else {
         // 刷新失败，清除本地存储并跳转到登录页
-        localStorage.removeItem('access_token')
-        localStorage.removeItem('refresh_token')
+        accessToken = null
         localStorage.removeItem('user_info')
         window.location.href = '/login'
       }
@@ -87,25 +90,33 @@ export const authAPI = {
   login: (credentials: { username: string; password: string }) =>
     api.post('/auth/login', credentials),
 
+  requestPasswordReset: (identifier: string) =>
+    api.post('/auth/forgot-password', { identifier }),
+
+  resetPassword: (token: string, newPassword: string) =>
+    api.post('/auth/reset-password', { token, new_password: newPassword }),
+
   // 获取当前用户信息
   getCurrentUser: () => api.get('/auth/me'),
 
   // 登出
-  logout: () => {
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('refresh_token')
+  logout: async () => {
+    try {
+      await refreshApi.post('/auth/logout')
+    } finally {
+      accessToken = null
+      localStorage.removeItem('user_info')
+    }
+  },
+
+  clearLocal: () => {
+    accessToken = null
     localStorage.removeItem('user_info')
-    window.location.href = '/login'
   },
 
   // 刷新token
   refreshToken: async () => {
-    const refreshToken = localStorage.getItem('refresh_token')
-    if (!refreshToken) {
-      throw new Error('No refresh token available')
-    }
-
-    const response = await refreshApi.post('/auth/refresh', { refresh_token: refreshToken })
+    const response = await refreshApi.post('/auth/refresh')
     return response.data
   }
 }
@@ -136,6 +147,17 @@ export interface AdminUserListParams {
   page_size?: number
 }
 
+export interface AdminPasswordResetRequest {
+  id: number
+  user_id: number
+  username: string
+  email: string
+  full_name?: string
+  status: 'pending' | 'sent' | 'expired'
+  requested_at: string
+  expires_at: string
+}
+
 export const adminAPI = {
   listUsers: (params: AdminUserListParams = {}) => api.get('/admin/users', { params }),
   setActive: (userId: number, isActive: boolean) =>
@@ -144,12 +166,15 @@ export const adminAPI = {
     api.patch(`/admin/users/${userId}/role`, { is_admin: isAdmin }),
   resetPassword: (userId: number, newPassword: string) =>
     api.post(`/admin/users/${userId}/reset-password`, { new_password: newPassword }),
+  listPasswordResetRequests: () => api.get('/admin/password-reset-requests'),
   deleteUser: (userId: number) => api.delete(`/admin/users/${userId}`),
 }
 
 export interface StartPhonicsSessionPayload {
   session_type?: string
   target_count?: number
+  learner_stage?: 'auto' | 'new' | 'some' | 'confident'
+  self_report?: string
 }
 
 export interface SubmitPhonicsAnswerPayload {
@@ -167,6 +192,7 @@ export interface PronunciationAttemptPayload {
 export interface CompleteFoundationSoundPayload {
   heard_count: number
   repetition_count: number
+  blend_completed: boolean
 }
 
 export const phonicsAPI = {
@@ -197,60 +223,51 @@ const isTokenExpiringSoon = async (token: string): Promise<boolean> => {
     const now = Date.now()
     const timeUntilExpire = exp - now
 
-    // 如果token在1小时内过期，返回true
-    return timeUntilExpire < 60 * 60 * 1000
-  } catch (error) {
+    // 只在 60 秒内到期时刷新，避免短令牌被每个请求重复轮换。
+    return timeUntilExpire < 60 * 1000
+  } catch {
     return true // 如果解析失败，认为token无效
   }
 }
 
+let activeRefresh: Promise<boolean> | null = null
+
 const refreshTokenIfNeeded = async (): Promise<boolean> => {
-  try {
-    const refreshToken = localStorage.getItem('refresh_token')
-    if (!refreshToken) {
+  if (activeRefresh) return activeRefresh
+  activeRefresh = (async () => {
+    try {
+      const response = await authAPI.refreshToken()
+      const { access_token, user } = response
+
+      accessToken = access_token
+      localStorage.setItem('user_info', JSON.stringify(user))
+
+      return true
+    } catch (error) {
+      console.error('Token refresh failed:', error)
       return false
+    } finally {
+      activeRefresh = null
     }
-
-    const response = await authAPI.refreshToken()
-    const { access_token, refresh_token, user } = response
-
-    // 保存新的tokens
-    localStorage.setItem('access_token', access_token)
-    localStorage.setItem('refresh_token', refresh_token)
-    localStorage.setItem('user_info', JSON.stringify(user))
-
-    return true
-  } catch (error) {
-    console.error('Token refresh failed:', error)
-    return false
-  }
+  })()
+  return activeRefresh
 }
 
 // 工具函数
 export const apiUtils = {
   // 设置认证token
   setAuthToken: (token: string) => {
-    localStorage.setItem('access_token', token)
-  },
-
-  // 设置刷新token
-  setRefreshToken: (token: string) => {
-    localStorage.setItem('refresh_token', token)
+    accessToken = token
   },
 
   // 获取认证token
   getAuthToken: () => {
-    return localStorage.getItem('access_token')
-  },
-
-  // 获取刷新token
-  getRefreshToken: () => {
-    return localStorage.getItem('refresh_token')
+    return accessToken
   },
 
   // 检查是否已登录
   isAuthenticated: () => {
-    return !!localStorage.getItem('access_token')
+    return !!accessToken
   },
 
   // 设置用户信息

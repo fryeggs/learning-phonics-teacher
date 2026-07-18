@@ -6,13 +6,15 @@ import { useAuthStore } from '@/stores/auth'
 const Home = () => import('@/views/Home.vue')
 const Login = () => import('@/views/Login.vue')
 const Register = () => import('@/views/Register.vue')
+const ForgotPassword = () => import('@/views/ForgotPassword.vue')
+const ResetPassword = () => import('@/views/ResetPassword.vue')
 const Dashboard = () => import('@/views/Dashboard.vue')
 const Study = () => import('@/views/Study.vue')
 const Progress = () => import('@/views/Progress.vue')
-const Characters = () => import('@/views/Characters.vue')
+const Rules = () => import('@/views/Rules.vue')
 const Profile = () => import('@/views/Profile.vue')
 const Settings = () => import('@/views/Settings.vue')
-const CharacterTest = () => import('@/views/CharacterTest.vue')
+const Diagnostic = () => import('@/views/Diagnostic.vue')
 const AdminUsers = () => import('@/views/AdminUsers.vue')
 
 const routes = [
@@ -35,6 +37,18 @@ const routes = [
     meta: { requiresAuth: false, hideForAuth: true }
   },
   {
+    path: '/forgot-password',
+    name: 'ForgotPassword',
+    component: ForgotPassword,
+    meta: { requiresAuth: false, hideForAuth: true }
+  },
+  {
+    path: '/reset-password',
+    name: 'ResetPassword',
+    component: ResetPassword,
+    meta: { requiresAuth: false, hideForAuth: true }
+  },
+  {
     path: '/dashboard',
     name: 'Dashboard',
     component: Dashboard,
@@ -53,9 +67,9 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
-    path: '/characters',
-    name: 'Characters',
-    component: Characters,
+    path: '/rules',
+    name: 'Rules',
+    component: Rules,
     meta: { requiresAuth: true }
   },
   {
@@ -71,9 +85,9 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
-    path: '/character-test',
-    name: 'CharacterTest',
-    component: CharacterTest,
+    path: '/diagnostic',
+    name: 'Diagnostic',
+    component: Diagnostic,
     meta: { requiresAuth: true }
   },
   {
@@ -81,6 +95,15 @@ const routes = [
     name: 'AdminUsers',
     component: AdminUsers,
     meta: { requiresAuth: true, requiresAdmin: true }
+  },
+  // 旧路径兼容重定向
+  {
+    path: '/characters',
+    redirect: '/rules'
+  },
+  {
+    path: '/character-test',
+    redirect: '/diagnostic'
   },
   {
     path: '/:pathMatch(.*)*',
@@ -101,13 +124,13 @@ router.beforeEach((to, from, next) => {
     next('/dashboard')
     return
   }
-  
+
   // 检查是否需要认证
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     next('/login')
     return
   }
-  
+
   // 如果已登录用户访问登录/注册页面，重定向到仪表板
   if (to.meta.hideForAuth && authStore.isAuthenticated) {
     next('/dashboard')
@@ -118,7 +141,7 @@ router.beforeEach((to, from, next) => {
     next('/dashboard')
     return
   }
-  
+
   next()
 })
 

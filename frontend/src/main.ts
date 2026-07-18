@@ -57,10 +57,7 @@ app.use(createPinia())
 
 // 初始化认证状态
 const authStore = useAuthStore()
-authStore.initializeAuth()
-if (authStore.isAuthenticated) {
-  await authStore.getCurrentUser()
-}
+await authStore.initializeAuth()
 
 app.use(router)
 
@@ -68,6 +65,7 @@ app.mount('#app')
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/service-worker.js')
+    navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' })
+      .then((registration) => registration.update())
   })
 }

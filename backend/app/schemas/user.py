@@ -18,7 +18,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     """创建用户的请求模型"""
-    password: str = Field(..., description="密码", min_length=6, max_length=100)
+    password: str = Field(..., description="密码", min_length=12, max_length=100)
 
 class UserLogin(BaseModel):
     """用户登录请求模型"""
@@ -51,8 +51,21 @@ class PasswordChange(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    current_password: str = Field(..., min_length=6, max_length=100)
-    new_password: str = Field(..., min_length=8, max_length=100)
+    current_password: str = Field(..., min_length=1, max_length=100)
+    new_password: str = Field(..., min_length=12, max_length=100)
+
+
+class PasswordResetRequestCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    identifier: str = Field(..., min_length=3, max_length=100)
+
+
+class PasswordResetComplete(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(..., min_length=20, max_length=200)
+    new_password: str = Field(..., min_length=12, max_length=100)
 
 class UserResponse(UserBase):
     """用户响应模型"""
@@ -101,12 +114,22 @@ class AdminAccountRoleUpdate(BaseModel):
 class AdminPasswordReset(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    new_password: str = Field(..., min_length=8, max_length=100)
+    new_password: str = Field(..., min_length=12, max_length=100)
+
+
+class AdminPasswordResetRequestResponse(BaseModel):
+    id: int
+    user_id: int
+    username: str
+    email: EmailStr
+    full_name: Optional[str] = None
+    status: str
+    requested_at: datetime
+    expires_at: datetime
 
 class Token(BaseModel):
     """JWT令牌响应模型"""
     access_token: str
-    refresh_token: str
     token_type: str = "bearer"
     expires_in: int
     user: UserResponse

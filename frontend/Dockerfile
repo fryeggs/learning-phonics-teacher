@@ -1,6 +1,9 @@
 # 多阶段构建 - 构建阶段
 FROM node:22-alpine AS build-stage
 
+ARG VITE_SECURE_APP_URL=""
+ENV VITE_SECURE_APP_URL=$VITE_SECURE_APP_URL
+
 # 设置工作目录
 WORKDIR /app
 
@@ -13,8 +16,10 @@ RUN npm ci
 # 复制源代码
 COPY . .
 
-# 构建应用
-RUN npm run build
+# 构建应用，并嵌入可轮询的构建版本，防止长期打开的标签页停留在旧课程。
+RUN BUILD_ID="$(date -u +%Y%m%d%H%M%S)" && \
+    printf '{"buildId":"%s"}\n' "$BUILD_ID" > public/version.json && \
+    VITE_APP_BUILD_ID="$BUILD_ID" npm run build
 
 # 生产阶段
 FROM nginx:1.27-alpine AS production-stage

@@ -13,6 +13,8 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 DATABASE_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "database")
 os.makedirs(DATABASE_DIR, exist_ok=True)  # 确保目录存在
 
+# 注意：数据库文件名保留历史名称以保持向后兼容
+# 如需重命名，需要同时更新服务器上的实际数据库文件
 DATABASE_URL = f"sqlite:///{os.path.join(DATABASE_DIR, 'hanzi_learning.db')}"
 
 # 创建数据库引擎

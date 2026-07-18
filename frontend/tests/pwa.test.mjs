@@ -26,7 +26,8 @@ test('page advertises the manifest and registers the service worker', async () =
 
   assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/)
   assert.match(html, /name="theme-color"/)
-  assert.match(main, /serviceWorker\.register\('\/service-worker\.js'\)/)
+  assert.match(main, /serviceWorker\.register\('\/service-worker\.js'/)
+  assert.match(main, /updateViaCache: 'none'/)
 })
 
 test('service worker caches the shell and audio but keeps APIs network only', async () => {
@@ -38,4 +39,21 @@ test('service worker caches the shell and audio but keeps APIs network only', as
   assert.match(worker, /fetch\(request\)/)
   assert.match(worker, /url\.pathname\.startsWith\('\/audio\/'\)/)
   assert.match(worker, /caches\.delete/)
+  assert.match(worker, /skipWaiting/)
+})
+
+test('open tabs can detect and offer a newly deployed build', async () => {
+  const [layout, dockerfile, nginx, serverNginx] = await Promise.all([
+    read('src/components/AppLayout.vue'),
+    read('Dockerfile'),
+    read('nginx.conf'),
+    read('nginx.server.conf'),
+  ])
+
+  assert.match(layout, /VITE_APP_BUILD_ID/)
+  assert.match(layout, /version\.json/)
+  assert.match(layout, /刷新到新版本/)
+  assert.match(dockerfile, /VITE_APP_BUILD_ID/)
+  assert.match(nginx, /location = \/version\.json/)
+  assert.match(serverNginx, /location = \/version\.json/)
 })

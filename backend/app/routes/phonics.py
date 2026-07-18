@@ -95,6 +95,7 @@ async def complete_foundation_sound(
             rule_id,
             request.heard_count,
             request.repetition_count,
+            request.blend_completed,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -110,7 +111,13 @@ async def start_session(
     if request.session_type == "teacher" and not service.get_foundation_status(current_user.id)["is_complete"]:
         raise HTTPException(status_code=409, detail="请先完成起步声音导入，再开始老师带练")
     try:
-        return service.start_session(current_user.id, request.session_type, request.target_count)
+        return service.start_session(
+            current_user.id,
+            request.session_type,
+            request.target_count,
+            learner_stage=request.learner_stage,
+            self_report=request.self_report,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 

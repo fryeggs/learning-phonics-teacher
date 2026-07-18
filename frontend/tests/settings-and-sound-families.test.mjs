@@ -65,10 +65,11 @@ test('phoneme player supports ordered human recordings', async () => {
   assert.match(player, /srcs\?: string\[\]/)
   assert.match(player, /audio\.onended/)
   assert.match(player, /playNext/)
+  assert.match(player, /emit\('finished'\)/)
 })
 
 test('rule library exposes the PDF-informed sound-family map without replacing reviewed data', async () => {
-  const rules = await source('../src/views/Characters.vue')
+  const rules = await source('../src/views/Rules.vue')
 
   assert.match(rules, /按字母找声音/)
   assert.match(rules, /按声音找拼写/)
@@ -85,4 +86,5 @@ test('mobile navigation keeps Chinese labels on one line', async () => {
 
   assert.match(layout, /\.nav-item\s*\{[^}]*flex:\s*0 0 auto/s)
   assert.match(layout, /\.nav-menu\s*\{[^}]*overflow-x:\s*auto/s)
+  assert.match(layout, /flex:\s*0 0 100%/)
 })

@@ -15,6 +15,42 @@
 
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
 
+    <section v-if="resetRequests.length" class="recovery-requests">
+      <div class="section-heading">
+        <div>
+          <h2>忘记密码申请</h2>
+          <p>邮件未送达时，可为普通账号设置临时密码，并通过可信渠道告知本人。</p>
+        </div>
+        <span>{{ resetRequests.length }} 条待处理</span>
+      </div>
+      <article v-for="request in resetRequests" :key="request.id" class="recovery-row">
+        <div>
+          <strong>{{ request.full_name || request.username }} · @{{ request.username }}</strong>
+          <small>{{ request.email }} · {{ recoveryStatus(request.status) }} · {{ formatTime(request.requested_at) }}</small>
+        </div>
+        <el-button
+          v-if="request.user_id !== authStore.user?.id"
+          @click="openRequestReset(request.id)"
+        >设置临时密码</el-button>
+        <span v-else class="self-note">当前管理员请在“设置”中修改密码</span>
+        <form
+          v-if="resettingRequestId === request.id"
+          class="request-reset-form"
+          @submit.prevent="resolveResetRequest(request)"
+        >
+          <el-input
+            v-model="requestTemporaryPassword"
+            type="password"
+            show-password
+            minlength="12"
+            placeholder="输入至少 12 位临时密码"
+          />
+          <el-button type="primary" native-type="submit" :loading="savingId === request.user_id">确认重置</el-button>
+          <el-button @click="cancelRequestReset">取消</el-button>
+        </form>
+      </article>
+    </section>
+
     <div class="account-table" :aria-busy="loading">
       <div class="table-row table-head" aria-hidden="true">
         <span>账号</span><span>联系方式</span><span>状态</span><span>管理员权限</span><span>操作</span>
@@ -68,8 +104,8 @@
             v-model="temporaryPassword"
             type="password"
             show-password
-            minlength="8"
-            placeholder="输入至少 8 位临时密码"
+            minlength="12"
+            placeholder="输入至少 12 位临时密码"
           />
           <el-button type="primary" native-type="submit" :loading="savingId === account.id">确认重置</el-button>
           <el-button @click="cancelPasswordReset">取消</el-button>
@@ -90,7 +126,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { adminAPI } from '@/services/api'
+import { adminAPI, type AdminPasswordResetRequest } from '@/services/api'
 import { useAuthStore, type User } from '@/stores/auth'
 
 const authStore = useAuthStore()
@@ -104,6 +140,9 @@ const savingId = ref<number | null>(null)
 const error = ref('')
 const resettingUser = ref<User | null>(null)
 const temporaryPassword = ref('')
+const resetRequests = ref<AdminPasswordResetRequest[]>([])
+const resettingRequestId = ref<number | null>(null)
+const requestTemporaryPassword = ref('')
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 const isSelf = (account: User) => account.id === authStore.user?.id
@@ -119,6 +158,15 @@ const loadUsers = async () => {
     error.value = err.response?.data?.detail || '账号列表加载失败，请检查后端服务。'
   } finally {
     loading.value = false
+  }
+}
+
+const loadResetRequests = async () => {
+  try {
+    const response = await adminAPI.listPasswordResetRequests()
+    resetRequests.value = response.data
+  } catch (err: any) {
+    error.value = err.response?.data?.detail || '密码找回申请加载失败。'
   }
 }
 
@@ -173,8 +221,8 @@ const cancelPasswordReset = () => {
 }
 
 const resetPassword = async (account: User) => {
-  if (temporaryPassword.value.length < 8) {
-    ElMessage.warning('临时密码至少需要 8 位')
+  if (temporaryPassword.value.length < 12) {
+    ElMessage.warning('临时密码至少需要 12 位')
     return
   }
   savingId.value = account.id
@@ -182,12 +230,49 @@ const resetPassword = async (account: User) => {
     await adminAPI.resetPassword(account.id, temporaryPassword.value)
     ElMessage.success('密码已重置，请安全告知该账号本人')
     cancelPasswordReset()
+    await loadResetRequests()
   } catch (err: any) {
     ElMessage.error(err.response?.data?.detail || '密码重置失败')
   } finally {
     savingId.value = null
   }
 }
+
+const openRequestReset = (requestId: number) => {
+  resettingRequestId.value = requestId
+  requestTemporaryPassword.value = ''
+}
+
+const cancelRequestReset = () => {
+  resettingRequestId.value = null
+  requestTemporaryPassword.value = ''
+}
+
+const resolveResetRequest = async (request: AdminPasswordResetRequest) => {
+  if (requestTemporaryPassword.value.length < 12) {
+    ElMessage.warning('临时密码至少需要 12 位')
+    return
+  }
+  savingId.value = request.user_id
+  try {
+    await adminAPI.resetPassword(request.user_id, requestTemporaryPassword.value)
+    cancelRequestReset()
+    await loadResetRequests()
+    ElMessage.success('密码已重置，旧登录状态已全部撤销')
+  } catch (err: any) {
+    ElMessage.error(err.response?.data?.detail || '密码重置失败')
+  } finally {
+    savingId.value = null
+  }
+}
+
+const recoveryStatus = (status: AdminPasswordResetRequest['status']) => ({
+  pending: '等待管理员处理',
+  sent: '重置邮件已发送',
+  expired: '邮件链接已过期',
+}[status])
+
+const formatTime = (value: string) => new Date(value).toLocaleString('zh-CN')
 
 const deleteAccount = async (account: User) => {
   try {
@@ -214,6 +299,7 @@ const deleteAccount = async (account: User) => {
     if (resettingUser.value?.id === account.id) cancelPasswordReset()
     if (accounts.value.length === 1 && page.value > 1) page.value -= 1
     await loadUsers()
+    await loadResetRequests()
     ElMessage.success('账号及其学习记录已永久删除')
   } catch (err: any) {
     ElMessage.error(err.response?.data?.detail || '账号删除失败')
@@ -222,7 +308,7 @@ const deleteAccount = async (account: User) => {
   }
 }
 
-onMounted(loadUsers)
+onMounted(() => Promise.all([loadUsers(), loadResetRequests()]))
 </script>
 
 <style scoped>
@@ -232,6 +318,14 @@ onMounted(loadUsers)
 h1 { margin-top: 4px; font-size: 30px; color: #172554; }
 .summary { color: #475569; }
 .search-bar { display: grid; grid-template-columns: minmax(240px, 520px) auto; gap: 10px; margin-bottom: 18px; }
+.recovery-requests { margin: 18px 0; padding: 18px; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; }
+.section-heading { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 12px; }
+.section-heading h2, .section-heading p { margin: 0; }
+.section-heading p { margin-top: 4px; color: #475569; }
+.recovery-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid #bfdbfe; }
+.recovery-row > div { display: grid; gap: 4px; }
+.recovery-row small, .self-note { color: #64748b; }
+.request-reset-form { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(220px, 420px) auto auto; gap: 8px; }
 .account-table { margin-top: 16px; border: 1px solid #d9e2ec; background: #fff; }
 .table-row { display: grid; grid-template-columns: 1.1fr 1.5fr .8fr 1fr .7fr; gap: 16px; align-items: center; padding: 14px 16px; border-bottom: 1px solid #e5e7eb; }
 .table-row:last-child { border-bottom: 0; }
@@ -251,7 +345,8 @@ h1 { margin-top: 4px; font-size: 30px; color: #172554; }
 }
 @media (max-width: 560px) {
   .page-header { align-items: start; flex-direction: column; }
-  .search-bar, .password-reset { grid-template-columns: 1fr; }
+  .search-bar, .password-reset, .request-reset-form { grid-template-columns: 1fr; }
+  .section-heading, .recovery-row { grid-template-columns: 1fr; flex-direction: column; }
   .table-row { grid-template-columns: 1fr; }
   .identity, .contact, .password-reset { grid-column: auto; }
 }

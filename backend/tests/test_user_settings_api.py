@@ -78,7 +78,6 @@ def test_learner_can_update_safe_profile_fields():
         learner = db.get(User, learner_id)
         assert learner.age == 10
         assert learner.is_admin is False
-        assert learner.current_level == 1
 
 
 def test_learner_cannot_update_privileged_fields():
@@ -93,7 +92,6 @@ def test_learner_cannot_update_privileged_fields():
     with testing_session() as db:
         learner = db.get(User, learner_id)
         assert learner.is_admin is False
-        assert learner.current_level == 1
 
 
 def test_profile_rejects_an_email_owned_by_another_user():

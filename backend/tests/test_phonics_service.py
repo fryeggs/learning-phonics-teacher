@@ -21,6 +21,8 @@ from app.models.phonics import (
     PhonicsWord,
 )
 from app.models.user import User
+from app.data.phonics_stories import DECODABLE_STORIES
+from app.data.phonics_seed import STARTER_PRACTICE_WORDS
 from app.services.phonics_service import PhonicsService
 
 
@@ -77,6 +79,28 @@ def test_foundation_introduction_persists_without_mastery_evidence():
     status = service.get_foundation_status(user.id)
     assert [item["grapheme"] for item in status["items"]] == ["s", "a", "t", "p", "i", "n", "m", "d"]
     assert status["next_item"]["grapheme"] == "s"
+    assert status["items"][0]["quick_blend"] is None
+    assert status["items"][1]["quick_blend"] is None
+    introduced = set()
+    for item in status["items"]:
+        introduced.add(item["grapheme"])
+        quick_blend = item["quick_blend"]
+        if quick_blend:
+            assert set(quick_blend["grapheme_segments"]).issubset(introduced)
+            assert quick_blend["word_ipa"].startswith("/")
+            chain = quick_blend["word_chain"]
+            if chain:
+                index = chain["changed_index"]
+                assert chain["after_grapheme"] == item["grapheme"]
+                assert chain["from_grapheme_segments"][index] == chain["before_grapheme"]
+                assert quick_blend["grapheme_segments"][index] == chain["after_grapheme"]
+                assert sum(
+                    before != after
+                    for before, after in zip(
+                        chain["from_grapheme_segments"],
+                        quick_blend["grapheme_segments"],
+                    )
+                ) == 1
 
     service.complete_foundation_sound(
         user.id,
@@ -95,6 +119,40 @@ def test_foundation_introduction_persists_without_mastery_evidence():
     assert db.query(PhonicsCertificationEvidence).count() == 0
 
 
+def test_foundation_quick_blend_requires_a_real_hands_on_word_change():
+    db, user = make_session()
+    service = PhonicsService(db)
+    status = service.get_foundation_status(user.id)
+
+    for item in status["items"][:2]:
+        service.complete_foundation_sound(user.id, item["rule_id"], 1, 3)
+
+    target = service.get_foundation_status(user.id)["next_item"]
+    assert target["grapheme"] == "t"
+    assert target["quick_blend"]["word"] == "sat"
+    with pytest.raises(ValueError, match="动手拼词"):
+        service.complete_foundation_sound(user.id, target["rule_id"], 1, 3, blend_completed=False)
+
+    completed = service.complete_foundation_sound(user.id, target["rule_id"], 1, 3, blend_completed=True)
+    assert completed["completed_count"] == 3
+
+
+def test_starter_rules_have_three_cumulative_words_for_both_learning_directions():
+    db, _ = make_session()
+    service = PhonicsService(db)
+    service.ensure_seed_data()
+
+    for grapheme, expected_words in STARTER_PRACTICE_WORDS.items():
+        rule = db.query(PhonicsRule).filter(
+            PhonicsRule.grapheme == grapheme,
+            PhonicsRule.lesson_order <= 8,
+        ).one()
+        actual = [word.word for word in service._ordered_practice_words(rule)]
+        assert actual[:3] == expected_words
+        assert len(set(actual[:3])) == 3
+        assert all(word.to_dict()["word_ipa"].startswith("/") for word in service._ordered_practice_words(rule)[:3])
+
+
 def test_pat_has_complete_cvc_sound_map_in_ipa():
     db, user = make_session()
     service = PhonicsService(db)
@@ -110,12 +168,35 @@ def test_pat_has_complete_cvc_sound_map_in_ipa():
     assert pat.phoneme_segments.split("|") == ["/p/", "/æ/", "/t/"]
 
     item = service._build_item(pat, "encoding")
-    assert item["sound_map"] == [
+    assert [
+        {key: segment[key] for key in ("grapheme", "phoneme", "role", "role_label")}
+        for segment in item["sound_map"]
+    ] == [
         {"grapheme": "p", "phoneme": "/p/", "role": "consonant", "role_label": "辅音"},
         {"grapheme": "a", "phoneme": "/æ/", "role": "vowel", "role_label": "元音"},
         {"grapheme": "t", "phoneme": "/t/", "role": "consonant", "role_label": "辅音"},
     ]
+    assert all(segment["sound_hint"] for segment in item["sound_map"])
     assert item["blend_text"] == "/p/ /æ/ /t/ → pat"
+    assert item["word_ipa"] == "/pæt/"
+
+
+def test_segment_roles_follow_sound_units_instead_of_literal_vowel_letters():
+    db, _ = make_session()
+    service = PhonicsService(db)
+
+    assert service._segment_role("y", "/iː/") == {"role": "vowel", "role_label": "元音"}
+    assert service._segment_role("igh", "/aɪ/") == {"role": "vowel-team", "role_label": "元音字母组合"}
+    assert service._segment_role("sh", "/ʃ/") == {"role": "consonant-team", "role_label": "辅音字母组合"}
+    assert service._segment_role("tion", "/ʃən/", rule_type="word-ending") == {
+        "role": "ending",
+        "role_label": "固定词尾",
+    }
+    assert service._segment_role("e", "/∅/") == {"role": "silent", "role_label": "不发音字母"}
+    assert service._segment_role("said", "/sɛd/", is_tricky=True) == {
+        "role": "irregular",
+        "role_label": "不规则词",
+    }
 
 
 def test_representative_words_keep_multi_letter_codes_together():
@@ -183,12 +264,29 @@ def test_seed_refreshes_corrected_existing_rule_content():
     rule.rule_summary = "stale content"
     db.commit()
 
-    service.ensure_seed_data()
+    service.ensure_seed_data(force=True)
     db.refresh(rule)
 
     assert rule.rule_summary != "stale content"
     assert any(word.word == "turn" for word in rule.words)
     assert all(word.word != "sun" for word in rule.words)
+
+
+def test_seed_refresh_is_cached_during_requests_and_can_be_forced():
+    db, _ = make_session()
+    service = PhonicsService(db)
+    service.ensure_seed_data()
+    rule = db.query(PhonicsRule).filter(PhonicsRule.grapheme == "ur").first()
+    rule.rule_summary = "manual test value"
+    db.commit()
+
+    service.ensure_seed_data()
+    db.refresh(rule)
+    assert rule.rule_summary == "manual test value"
+
+    service.ensure_seed_data(force=True)
+    db.refresh(rule)
+    assert rule.rule_summary != "manual test value"
 
 
 def test_search_finds_grapheme_and_word():
@@ -232,6 +330,14 @@ def test_analyze_unknown_word_returns_teacher_steps():
     assert "unknown_parts" in analysis
 
 
+def test_analyzer_rejects_input_without_an_english_word():
+    db, _ = make_session()
+    service = PhonicsService(db)
+
+    with pytest.raises(ValueError, match="Word is required"):
+        service.analyze_word("中文123")
+
+
 def test_split_digraph_replaces_conflicting_single_vowel_matches():
     db, _ = make_session()
     service = PhonicsService(db)
@@ -246,12 +352,30 @@ def test_split_digraph_replaces_conflicting_single_vowel_matches():
     )
 
 
+def test_heuristic_analysis_never_assigns_one_letter_to_two_sound_units():
+    db, _ = make_session()
+    service = PhonicsService(db)
+    service.ensure_seed_data()
+
+    analysis = service.analyze_word("jaude")
+    assigned = [
+        position
+        for match in analysis["matches"]
+        for position in match.get("positions", range(match["start"], match["end"]))
+    ]
+
+    assert len(assigned) == len(set(assigned))
+    assert analysis["analysis_source"] == "rule-heuristic"
+    assert analysis["confidence"] == "review"
+    assert analysis["unknown_parts"] == [{"text": "a", "start": 1, "end": 2}]
+
+
 def test_analyzer_reports_ambiguity_coverage_and_tricky_words():
     db, _ = make_session()
     service = PhonicsService(db)
     service.ensure_seed_data()
 
-    ambiguous = service.analyze_word("bread")
+    ambiguous = service.analyze_word("bead")
     tricky = service.analyze_word("said")
 
     ea = next(match for match in ambiguous["matches"] if match["text"] == "ea")
@@ -263,6 +387,55 @@ def test_analyzer_reports_ambiguity_coverage_and_tricky_words():
     multisyllable = service.analyze_word("sunset")
     assert multisyllable["syllable_count_hint"] == 2
     assert multisyllable["syllable_steps"]
+
+
+def test_analyzer_prefers_curated_course_word_sound_maps():
+    db, _ = make_session()
+    service = PhonicsService(db)
+    service.ensure_seed_data()
+
+    expectations = {
+        "bread": [("b", "/b/"), ("r", "/ɹ/"), ("ea", "/ɛ/"), ("d", "/d/")],
+        "book": [("b", "/b/"), ("oo", "/ʊ/"), ("k", "/k/")],
+        "city": [("c", "/s/"), ("i", "/ɪ/"), ("t", "/t/"), ("y", "/iː/")],
+        "claude": [("c", "/k/"), ("l", "/l/"), ("au", "/ɔː/"), ("d", "/d/"), ("e", "/∅/")],
+        "table": [("t", "/t/"), ("a", "/eɪ/"), ("b", "/b/"), ("le", "/əl/")],
+        "wanted": [("w", "/w/"), ("a", "/ɑ/"), ("n", "/n/"), ("t", "/t/"), ("ed", "/ɪd/")],
+    }
+    for word, expected in expectations.items():
+        analysis = service.analyze_word(word)
+        actual = [(match["grapheme"], match["phoneme"]) for match in analysis["matches"]]
+        assert actual == expected, word
+        assert analysis["analysis_source"] == "curated-course-word"
+        assert analysis["confidence"] == "high"
+        assert all(match["positions"] for match in analysis["matches"])
+        assert all(len(match["possible_phonemes"]) == 1 for match in analysis["matches"])
+
+    people = service.analyze_word("people")
+    assert people["is_tricky"] is True
+    assert len(people["matches"]) == 1
+    assert people["matches"][0]["role"] == "irregular"
+
+    cake = service.analyze_word("cake")
+    split = next(match for match in cake["matches"] if match["grapheme"] == "a_e")
+    assert split["positions"] == [1, 3]
+    assert split["role"] == "vowel-team"
+    assert split["role_label"] == "分离元音组合"
+    assert split["text"] == "a…e"
+
+    claude = service.analyze_word("claude")
+    assert claude["pronunciation_hint"] == "克劳德"
+    assert claude["syllable_count_hint"] == 1
+    assert claude["blend_text"] == "/k/ · /l/ · /ɔː/ · /d/ → claude"
+    assert claude["word_ipa"] == "/klɔːd/"
+    assert [len(claude[key]) for key in ("teacher_steps", "spelling_steps")] == [3, 3]
+    assert not any("/" in step for step in claude["teacher_steps"] + claude["spelling_steps"])
+    assert claude["teacher_steps"][-1] == "连读：按顺序把 4 个声音滑在一起，读出 claude。"
+    assert all(match["sound_hint"] for match in claude["matches"])
+
+    unseen = service.analyze_word("plough")
+    assert unseen["analysis_source"] == "rule-heuristic"
+    assert unseen["confidence"] == "review"
 
 
 def test_adaptive_session_prioritizes_a_weak_word():
@@ -287,6 +460,14 @@ def test_dashboard_tracks_daily_goal_streak_and_plan():
     db, user = make_session()
     service = PhonicsService(db)
     service.ensure_seed_data()
+    for item in service.get_foundation_status(user.id)["items"]:
+        service.complete_foundation_sound(
+            user.id,
+            item["rule_id"],
+            1,
+            3,
+            blend_completed=bool(item["quick_blend"]),
+        )
     session = service.start_session(user.id, "adaptive", 1)
     service.submit_answer(user.id, session["session_id"], session["current_item"]["expected_answer"])
 
@@ -296,6 +477,35 @@ def test_dashboard_tracks_daily_goal_streak_and_plan():
     assert dashboard["daily_goal"] == 10
     assert dashboard["streak_days"] == 1
     assert dashboard["daily_plan"]["remaining"] == 9
+
+
+def test_dashboard_describes_the_actual_next_foundation_sound_before_word_lessons():
+    db, user = make_session()
+    service = PhonicsService(db)
+    status = service.get_foundation_status(user.id)
+    service.complete_foundation_sound(user.id, status["next_item"]["rule_id"], 1, 3)
+
+    dashboard = service.get_dashboard(user.id)
+
+    assert dashboard["foundation"] == {"completed_count": 1, "total_count": 8, "is_complete": False}
+    assert dashboard["today_mission"]["focus_grapheme"] == "a"
+    assert dashboard["today_mission"]["steps"] == ["听真人示范音", "听一个例词", "开麦跟读 3 次", "完成这个音"]
+    assert "rat" in dashboard["weekly_report"]["home_activity"]
+    assert "sun" not in dashboard["weekly_report"]["home_activity"]
+
+
+def test_dashboard_adds_the_hands_on_step_when_the_first_word_chain_unlocks():
+    db, user = make_session()
+    service = PhonicsService(db)
+    status = service.get_foundation_status(user.id)
+    for item in status["items"][:2]:
+        service.complete_foundation_sound(user.id, item["rule_id"], 1, 3)
+
+    dashboard = service.get_dashboard(user.id)
+
+    assert dashboard["today_mission"]["focus_grapheme"] == "t"
+    assert "动手换/摆一个音" in dashboard["today_mission"]["steps"]
+    assert "sat" in dashboard["weekly_report"]["home_activity"]
 
 
 def test_diagnostic_session_mixes_modes_and_units():
@@ -339,16 +549,254 @@ def test_learning_path_requires_both_directions_before_unlocking_next_unit():
     assert path["teacher_plan"]["missing_direction"] == "encoding"
 
 
-def test_teacher_session_focuses_one_rule_and_mixes_both_directions():
+def test_teacher_session_mixes_focus_recall_transfer_and_finishes_with_a_story():
     db, user = make_session()
     service = PhonicsService(db)
 
     session = service.start_session(user.id, "teacher", 6)
     items = service.get_active_session_items(session["session_id"])
 
-    assert len({item["rule_id"] for item in items}) == 1
-    assert {item["prompt_type"] for item in items} == {"decoding", "encoding"}
-    assert len({item["word_id"] for item in items}) >= 2
+    word_items = [item for item in items if item["prompt_type"] in {"decoding", "encoding"}]
+    story = items[-1]
+
+    assert {item["prompt_type"] for item in word_items} == {"decoding", "encoding"}
+    assert len({item["word_id"] for item in word_items}) >= 2
+    assert {item["practice_kind"] for item in word_items} >= {"focus", "recall", "transfer"}
+    assert story["prompt_type"] == "comprehension"
+    assert story["story"]["sentences"]
+    assert len(story["answer_choices"]) >= 2
+    assert story["lesson_stage"] == "story"
+
+
+def test_first_teacher_session_uses_only_the_reviewed_starter_word_bank():
+    db, user = make_session()
+    service = PhonicsService(db)
+
+    session = service.start_session(user.id, "teacher", 10)
+    items = service.get_active_session_items(session["session_id"])
+    reviewed_words = {word for words in STARTER_PRACTICE_WORDS.values() for word in words}
+    word_items = [item for item in items if item["prompt_type"] in {"decoding", "encoding"}]
+
+    assert word_items
+    assert {item["word"] for item in word_items}.issubset(reviewed_words)
+    for item in word_items:
+        if item["practice_kind"] in {"focus", "transfer"}:
+            assert item["word"] in STARTER_PRACTICE_WORDS[item["grapheme"]]
+
+
+def test_teacher_transfer_reuses_the_current_taught_rule_in_a_new_word():
+    db, user = make_session()
+    service = PhonicsService(db)
+
+    focus_rule_id = service.get_learning_path(user.id)["teacher_plan"]["rule_id"]
+    session = service.start_session(user.id, "teacher", 6)
+    items = service.get_active_session_items(session["session_id"])
+    transfer_items = [item for item in items if item.get("practice_kind") == "transfer"]
+
+    assert transfer_items
+    assert {item["rule_id"] for item in transfer_items} == {focus_rule_id}
+
+
+def test_story_comprehension_never_changes_phonics_certification():
+    db, user = make_session()
+    service = PhonicsService(db)
+    session = service.start_session(user.id, "teacher", 4)
+    items = service.get_active_session_items(session["session_id"])
+
+    for item in items[:-1]:
+        service.submit_answer(user.id, session["session_id"], item["expected_answer"])
+    before = service.get_skill_evidence(user.id)
+    story_result = service.submit_answer(user.id, session["session_id"], items[-1]["expected_answer"])
+
+    assert story_result["session_completed"] is True
+    assert service.get_skill_evidence(user.id) == before
+
+
+def test_curated_story_words_are_mapped_or_explicitly_marked_as_heart_words():
+    db, _ = make_session()
+    service = PhonicsService(db)
+
+    assert len(DECODABLE_STORIES) >= 10
+    for story in DECODABLE_STORIES:
+        heart_words = set(story["heart_words"])
+        assert len(heart_words) <= 3, story["id"]
+        for sentence in story["sentences"]:
+            for token in re.findall(r"[A-Za-z']+", sentence.lower()):
+                if token in heart_words:
+                    continue
+                analysis = service.analyze_word(token)
+                assert not analysis["unknown_parts"], (story["id"], token, analysis["unknown_parts"])
+                used_orders = [
+                    db.query(PhonicsRule).filter(PhonicsRule.id == match["rule_id"]).one().lesson_order
+                    for match in analysis["matches"]
+                    if match["rule_id"]
+                ]
+                assert max(used_orders or [0]) <= story["unlock_order"], (
+                    story["id"], token, used_orders, story["unlock_order"]
+                )
+
+
+def test_wrong_word_answer_gets_immediate_guidance_and_one_delayed_different_word_check():
+    db, user = make_session()
+    service = PhonicsService(db)
+    session = service.start_session(user.id, "teacher", 3)
+    first = session["current_item"]
+
+    result = service.submit_answer(user.id, session["session_id"], "wrong", response_time=30)
+    retry = result["next_item"]
+
+    assert result["feedback"]["focused_segment"]["grapheme"]
+    assert result["feedback"]["category"] in {
+        "wrong_sound", "missing_sound", "extra_sound", "letter_order", "spelling_choice"
+    }
+    assert retry["is_scaffolded"] is True
+    assert retry["used_hint_required"] is True
+    assert retry["word"] == first["word"]
+    assert retry["repair_phase"] == "guided"
+
+    updated_items = service.get_active_session_items(session["session_id"])
+    exit_checks = [item for item in updated_items if item.get("repair_phase") == "independent_check"]
+    assert len(exit_checks) == 1
+    exit_check = exit_checks[0]
+    assert exit_check["word"] != first["word"]
+    assert exit_check["rule_id"] == first["rule_id"]
+    assert exit_check["prompt_type"] == first["prompt_type"]
+    assert exit_check["is_scaffolded"] is False
+    assert exit_check["used_hint_required"] is False
+    assert updated_items[-1] == exit_check
+
+    retry_result = service.submit_answer(user.id, session["session_id"], "stillwrong")
+    assert retry_result["next_item"].get("is_scaffolded") is not True
+
+
+def test_guided_same_word_success_only_counts_as_repaired_after_independent_exit_check():
+    db, user = make_session()
+    service = PhonicsService(db)
+    session = service.start_session(user.id, "adaptive", 1)
+
+    wrong = service.submit_answer(user.id, session["session_id"], "wrong")
+    guided = wrong["next_item"]
+    after_guidance = service.submit_answer(
+        user.id,
+        session["session_id"],
+        guided["expected_answer"],
+    )
+    exit_check = after_guidance["next_item"]
+
+    assert exit_check["repair_phase"] == "independent_check"
+    assert exit_check["word"] != session["current_item"]["word"]
+    completed = service.submit_answer(
+        user.id,
+        session["session_id"],
+        exit_check["expected_answer"],
+    )
+
+    assert completed["session_completed"] is True
+    assert completed["summary"]["repair_attempted"] == 1
+    assert completed["summary"]["repair_checks_completed"] == 1
+    assert completed["summary"]["repaired_errors"] == 1
+    assert completed["summary"]["unresolved_errors"] == 0
+    assert completed["summary"]["independent_items"] == 2
+    assert completed["summary"]["independent_correct_answers"] == 1
+    assert completed["summary"]["independent_accuracy_rate"] == 50.0
+    assert completed["summary"]["repair_details"] == [{
+        "source_words": [session["current_item"]["word"]],
+        "check_word": exit_check["word"],
+        "status": "passed",
+    }]
+
+
+def test_failed_or_hinted_exit_check_stays_unresolved_without_recursive_retry():
+    for answer, used_hint in (("stillwrong", False), (None, True)):
+        db, user = make_session()
+        service = PhonicsService(db)
+        session = service.start_session(user.id, "adaptive", 1)
+        wrong = service.submit_answer(user.id, session["session_id"], "wrong")
+        guided = wrong["next_item"]
+        after_guidance = service.submit_answer(
+            user.id,
+            session["session_id"],
+            guided["expected_answer"],
+        )
+        exit_check = after_guidance["next_item"]
+        check_answer = answer or exit_check["expected_answer"]
+
+        completed = service.submit_answer(
+            user.id,
+            session["session_id"],
+            check_answer,
+            used_hint=used_hint,
+        )
+
+        assert completed["session_completed"] is True
+        assert completed["summary"]["repair_attempted"] == 1
+        assert completed["summary"]["repair_checks_completed"] == 1
+        assert completed["summary"]["repaired_errors"] == 0
+        assert completed["summary"]["unresolved_errors"] == 1
+        assert completed["summary"]["repair_details"][0]["status"] == "needs_review"
+        row = db.query(PhonicsStudySession).filter(
+            PhonicsStudySession.session_id == session["session_id"]
+        ).one()
+        assert len(json.loads(row.items_json)) == 3
+
+
+def test_repeated_errors_in_the_same_skill_share_one_bounded_exit_check():
+    db, user = make_session()
+    service = PhonicsService(db)
+    session = service.start_session(user.id, "adaptive", 1)
+    row = db.query(PhonicsStudySession).filter(
+        PhonicsStudySession.session_id == session["session_id"]
+    ).one()
+    original = session["current_item"]
+    row.items_json = json.dumps([original, json.loads(json.dumps(original))], ensure_ascii=False)
+    db.commit()
+
+    first_wrong = service.submit_answer(user.id, session["session_id"], "wrong")
+    service.submit_answer(
+        user.id,
+        session["session_id"],
+        first_wrong["next_item"]["expected_answer"],
+    )
+    second_wrong = service.submit_answer(user.id, session["session_id"], "wrong-again")
+
+    items = service.get_active_session_items(session["session_id"])
+    assert second_wrong["next_item"]["repair_phase"] == "guided"
+    assert sum(item.get("repair_phase") == "independent_check" for item in items) == 1
+    assert len(items) == 5
+
+
+def test_dashboard_exposes_child_mission_and_actionable_parent_week():
+    db, user = make_session()
+    service = PhonicsService(db)
+    session = service.start_session(user.id, "adaptive", 1)
+    service.submit_answer(user.id, session["session_id"], session["current_item"]["expected_answer"])
+
+    dashboard = service.get_dashboard(user.id)
+
+    assert dashboard["today_mission"]["title"]
+    assert dashboard["today_mission"]["steps"]
+    assert dashboard["weekly_report"]["learning_days"] == 1
+    assert dashboard["weekly_report"]["can_do"]
+    assert dashboard["weekly_report"]["home_activity"]
+
+
+def test_review_interval_treats_guided_slow_work_as_needing_earlier_recall():
+    db, user = make_session()
+    service = PhonicsService(db)
+    guided = service.start_session(user.id, "adaptive", 1)
+    item = guided["current_item"]
+
+    service.submit_answer(
+        user.id,
+        guided["session_id"],
+        item["expected_answer"],
+        response_time=40,
+        used_hint=True,
+    )
+    progress = db.query(PhonicsProgress).filter(PhonicsProgress.word_id == item["word_id"]).one()
+
+    assert progress.needs_practice is True
+    assert progress.next_review <= progress.last_studied + timedelta(days=1)
 
 
 def test_decoding_item_has_three_playable_curriculum_sound_choices():
@@ -384,7 +832,7 @@ def test_decoding_choice_value_is_accepted_by_existing_answer_flow():
     assert result["is_correct"] is True
 
 
-def test_same_day_answers_do_not_certify_retention():
+def test_one_interleaved_lesson_does_not_overclaim_retention():
     db, user = make_session()
     service = PhonicsService(db)
     session = service.start_session(user.id, "teacher", 6)
@@ -394,16 +842,23 @@ def test_same_day_answers_do_not_certify_retention():
 
     first_rule = service.get_skill_evidence(user.id)["rules"][0]
     assert first_rule["is_secure"] is False
-    assert first_rule["certification_stage"] == "retention_due"
+    assert first_rule["certification_stage"] == "independent_practice"
 
 
 def test_teacher_plan_advances_past_a_same_day_retention_wait():
     db, user = make_session()
     service = PhonicsService(db)
     session = service.start_session(user.id, "teacher", 6)
-    first_rule_id = session["current_item"]["rule_id"]
+    first_rule_id = next(
+        item["rule_id"]
+        for item in service.get_active_session_items(session["session_id"])
+        if item["practice_kind"] == "focus"
+    )
     for item in service.get_active_session_items(session["session_id"]):
         service.submit_answer(user.id, session["session_id"], item["expected_answer"], used_hint=False)
+    second = service.start_session(user.id, "teacher", 6)
+    for item in service.get_active_session_items(second["session_id"]):
+        service.submit_answer(user.id, second["session_id"], item["expected_answer"], used_hint=False)
 
     plan = service.get_learning_path(user.id)["teacher_plan"]
 
@@ -416,9 +871,16 @@ def test_teacher_plan_prioritizes_retention_once_it_is_due_on_a_later_day():
     db, user = make_session()
     service = PhonicsService(db)
     session = service.start_session(user.id, "teacher", 6)
-    first_rule_id = session["current_item"]["rule_id"]
+    first_rule_id = next(
+        item["rule_id"]
+        for item in service.get_active_session_items(session["session_id"])
+        if item["practice_kind"] == "focus"
+    )
     for item in service.get_active_session_items(session["session_id"]):
         service.submit_answer(user.id, session["session_id"], item["expected_answer"], used_hint=False)
+    second = service.start_session(user.id, "teacher", 6)
+    for item in service.get_active_session_items(second["session_id"]):
+        service.submit_answer(user.id, second["session_id"], item["expected_answer"], used_hint=False)
     rows = db.query(PhonicsCertificationEvidence).filter(
         PhonicsCertificationEvidence.user_id == user.id,
         PhonicsCertificationEvidence.rule_id == first_rule_id,
@@ -453,7 +915,7 @@ def test_teacher_session_falls_back_to_maintenance_after_all_rules_are_secure():
 
     session = service.start_session(user.id, "teacher", 2)
 
-    assert session["total_items"] == 2
+    assert session["total_items"] == 3
     assert session["current_item"]["word"]
 
 
@@ -535,7 +997,8 @@ def test_active_session_is_private_and_disappears_after_completion():
     with pytest.raises(ValueError, match="Session not found"):
         service.submit_answer(other.id, started["session_id"], started["current_item"]["expected_answer"])
 
-    service.submit_answer(user.id, started["session_id"], started["current_item"]["expected_answer"])
+    for item in service.get_active_session_items(started["session_id"]):
+        service.submit_answer(user.id, started["session_id"], item["expected_answer"])
     assert PhonicsService(db).get_current_session(user.id) is None
 
 

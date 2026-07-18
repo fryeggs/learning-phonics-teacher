@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """FastAPI entry point for the phonics English teacher."""
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -11,12 +12,29 @@ from .routes.admin import router as admin_router
 from .routes.auth import router as auth_router
 from .routes.phonics import router as phonics_router
 from .routes.users import router as users_router
+from .models.database import Base, SessionLocal, engine
+from .models import auth as auth_models  # noqa: F401 - registers auth tables
+from .services.phonics_service import PhonicsService
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    """Create additive tables and refresh the reviewed course once per process."""
+
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        PhonicsService(db).ensure_seed_data(force=True)
+    finally:
+        db.close()
+    yield
 
 # 创建FastAPI应用实例
 app = FastAPI(
     title="Phonics English Teacher API",  # API文档标题
     description="自然拼读英语学习系统后端API，帮助学习者按规则读出并拼写英文单词",  # API描述
-    version="1.0.0"  # 版本号
+    version="1.0.0",  # 版本号
+    lifespan=lifespan,
 )
 
 # 配置CORS中间件，允许前端跨域访问
@@ -48,6 +66,7 @@ app.include_router(users_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
 app.include_router(phonics_router, prefix="/api")
+
 
 # 根路径接口，用于测试API是否正常运行
 @app.get("/")

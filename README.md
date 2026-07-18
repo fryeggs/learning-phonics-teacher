@@ -19,17 +19,22 @@ The public repository intentionally excludes runtime databases, secrets, learner
 
 The learning loop is teacher-guided:
 
-1. Find the grapheme.
-2. Say the phoneme.
-3. Blend sounds left to right.
-4. Spell from sound back to print.
-5. Review weak rules using spaced practice.
+1. Recall two old sounds without hints.
+2. Build the current word with touch-friendly sound boxes.
+3. Blend sounds left to right and spell from sound back to print.
+4. Transfer the code to a different word.
+5. Read a short human-curated decodable story and answer one meaning question.
+6. Review weak rules using adaptive spaced practice.
 
 Print-to-sound questions use three playable sound choices, so beginners do not need a special IPA keyboard. Choosing to hear a target or option before answering is treated as guided practice rather than independent mastery evidence. Sound-to-print questions still require typing the complete spelling.
 
 The dashboard uses the learner's saved daily practice target, tracks consecutive study days, and puts weak or due words first. The word analyzer reports coverage, alternate possible sounds, a syllable-count hint, and a special heart-word routine for irregular spellings.
 
+Known course words use reviewed whole-word sound maps. The study and lookup pages render the complete word with an accessible semantic color system for vowels, consonants, multi-letter teams, endings, silent letters, and irregular parts; split digraph endpoints share a numbered marker. Unseen words remain explicitly labeled as heuristic analysis rather than dictionary-confirmed pronunciation. See the [2026-07-17 phonics optimization audit](docs/phonics-optimization-audit-2026-07-17.md) for the PDF synthesis, three design-review rounds, acceptance criteria, and detailed roadmap.
+
 Unfinished teacher sessions are stored in SQLite and automatically recovered when the learner returns to the study page. Browser microphone results are stored as intelligibility-practice evidence, but they remain separate from decoding, spelling, retention, and mastery certification.
+
+Teacher sessions now mix current-target work with due recall and cumulative transfer instead of repeating one rule in a block. A wrong word answer identifies the first affected sound unit and inserts one guided retry; that retry is never counted as independent evidence. Story comprehension also remains separate from phonics certification. The child dashboard leads with an eight-minute mission and a gentle word-garden reward, while the parent section reports seven-day learning days, demonstrated capabilities, the next focus, and one two-minute home activity.
 
 English is not perfectly phonetic. The app therefore marks ambiguous and tricky words for confirmation instead of claiming that one printed pattern always has one pronunciation.
 
@@ -118,6 +123,36 @@ Restore is intentionally guarded and must run only after the application contain
 ```
 
 The restore command verifies the candidate, creates a pre-restore backup, restores through a temporary database, and verifies the result before replacing the target. Docker deployment must mount `backend/app/database` and `backups` as persistent volumes rather than storing them in the image layer.
+
+## Password Recovery And Session Security
+
+The login page includes a complete `forgot password -> one-time link -> new password` flow. Recovery responses are deliberately identical for known and unknown accounts, requests are rate limited, reset tokens are stored only as protected hashes, expire after 20 minutes, and can be used once. Changing or resetting a password invalidates every existing browser session.
+
+When SMTP is not configured, a recovery request appears in the administrator account console. An administrator can set a temporary password for the learner and communicate it through a trusted channel. This makes recovery usable on a private installation before mail delivery is enabled. The only administrator can use the server terminal break-glass command; the new password is read with hidden input and never appears in shell history:
+
+```bash
+docker compose -f docker-compose.server.yml exec backend \
+  python scripts/reset_admin_password.py --username admin
+```
+
+For automatic email delivery, add these values to the private runtime `.env` through 1Panel or a server terminal. Never send the SMTP authorization code through chat or commit it:
+
+```dotenv
+PUBLIC_APP_URL=https://your-learning-site.example
+AUTH_COOKIE_SECURE=true
+ENABLE_PASSWORD_RESET_EMAIL=true
+SMTP_HOST=smtp.example.com
+SMTP_PORT=465
+SMTP_USER=sender@example.com
+SMTP_PASSWORD=use-an-app-specific-authorization-code
+FROM_EMAIL=sender@example.com
+SMTP_USE_SSL=true
+SMTP_USE_STARTTLS=false
+```
+
+Enable automatic delivery only after confirming that existing account email addresses belong to their users. Until then, keep `ENABLE_PASSWORD_RESET_EMAIL=false` and use the administrator-assisted queue.
+
+Access JWTs expire after 15 minutes. Refresh tokens last at most seven days, rotate after every use, live only in an `HttpOnly` same-site cookie, and are revoked by server-side logout, password changes, account suspension, or administrator resets.
 
 ## Docker Production Deployment
 
