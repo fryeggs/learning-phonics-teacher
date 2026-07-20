@@ -12,19 +12,19 @@ from .routes.admin import router as admin_router
 from .routes.auth import router as auth_router
 from .routes.phonics import router as phonics_router
 from .routes.users import router as users_router
-from .models.database import Base, SessionLocal, engine
+from .models.database import SessionLocal, engine, ensure_tables
 from .models import auth as auth_models  # noqa: F401 - registers auth tables
-from .services.phonics_service import PhonicsService
+from .services.phonics_curriculum import PhonicsCurriculumCatalog
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     """Create additive tables and refresh the reviewed course once per process."""
 
-    Base.metadata.create_all(bind=engine)
+    ensure_tables(engine)
     db = SessionLocal()
     try:
-        PhonicsService(db).ensure_seed_data(force=True)
+        PhonicsCurriculumCatalog(db).ensure_seed_data(force=True)
     finally:
         db.close()
     yield

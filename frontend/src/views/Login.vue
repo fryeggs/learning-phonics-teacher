@@ -1,10 +1,10 @@
 <template>
-  <main class="auth-page">
-    <section class="auth-card">
-      <p class="eyebrow">欢迎回来</p>
-      <h1>自然拼读英语老师</h1>
-      <p class="subtitle">登录后继续学习读音、拼写和复习任务。</p>
-
+  <AuthShell
+    eyebrow="欢迎回来"
+    title="自然拼读英语老师"
+    subtitle="登录后继续学习读音、拼写和复习任务。"
+    max-width="420px"
+  >
       <form class="auth-form" @submit.prevent="handleLogin">
         <label>
           用户名或邮箱
@@ -40,13 +40,13 @@
       </p>
 
       <el-alert v-if="authStore.error || localError" type="error" :title="localError || authStore.error || ''" show-icon />
-    </section>
-  </main>
+  </AuthShell>
 </template>
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import AuthShell from '@/components/AuthShell.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -84,56 +84,8 @@ const updateCapsLock = (event: KeyboardEvent) => {
 </script>
 
 <style scoped>
-.auth-page {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: #f8fafc;
-}
-
-.auth-card {
-  width: min(420px, 100%);
-  border: 1px solid #dbe3ef;
-  border-radius: 8px;
-  background: #fff;
-  padding: 28px;
-}
-
-.eyebrow {
-  margin: 0;
-  color: #0369a1;
-  font-weight: 700;
-}
-
-h1 {
-  margin: 8px 0;
-  color: #0f172a;
-}
-
-.subtitle,
 .switch {
   color: #64748b;
-}
-
-.auth-form {
-  display: grid;
-  gap: 14px;
-  margin: 22px 0;
-}
-
-label {
-  display: grid;
-  gap: 7px;
-  color: #334155;
-  font-weight: 700;
-}
-
-input {
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 12px;
-  font: inherit;
 }
 
 .password-field {
@@ -164,17 +116,4 @@ input {
   color: #b45309;
 }
 
-button {
-  border: 0;
-  border-radius: 8px;
-  padding: 12px;
-  background: #2563eb;
-  color: #fff;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.7;
-}
 </style>

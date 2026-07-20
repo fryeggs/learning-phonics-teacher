@@ -2,6 +2,8 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { authAPI, apiUtils, usersAPI } from '@/services/api'
+import { createAsyncActionRunner } from '@/utils/asyncAction'
+import { createAuthIdentityState } from '@/stores/authIdentityState'
 
 export interface User {
   id: number
@@ -25,6 +27,8 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const isLoading = ref(false)
   const error = ref<string | null>(null)
+  const run = createAsyncActionRunner(isLoading, error)
+  const identity = createAuthIdentityState(user)
 
   // 计算属性
   const isAuthenticated = computed(() => !!user.value && apiUtils.isAuthenticated())
@@ -35,26 +39,23 @@ export const useAuthStore = defineStore('auth', () => {
     totalPoints: user.value?.total_points || 0
   }))
 
+  const applyAuthenticatedSession = (
+    request: number,
+    session: { access_token: string; user: User },
+  ) => {
+    if (!identity.isCurrent(request)) return false
+    apiUtils.setAuthToken(session.access_token)
+    apiUtils.setUserInfo(session.user)
+    return identity.replace(request, session.user)
+  }
+
   // 动作
   const login = async (credentials: { username: string; password: string }) => {
-    try {
-      isLoading.value = true
-      error.value = null
-
+    const request = identity.beginReplacement()
+    return run(async () => {
       const response = await authAPI.login(credentials)
-      const { access_token, user: userData } = response.data
-
-      apiUtils.setAuthToken(access_token)
-      apiUtils.setUserInfo(userData)
-      user.value = userData
-
-      return { success: true }
-    } catch (err: any) {
-      error.value = err.response?.data?.detail || '登录失败'
-      return { success: false, error: error.value }
-    } finally {
-      isLoading.value = false
-    }
+      applyAuthenticatedSession(request, response.data)
+    }, '登录失败')
   }
 
   const register = async (userData: {
@@ -64,56 +65,54 @@ export const useAuthStore = defineStore('auth', () => {
     full_name: string
     age: number
   }) => {
-    try {
-      isLoading.value = true
-      error.value = null
-
+    const registration = await run(async () => {
       await authAPI.register(userData)
+    }, '注册失败')
+    if (!registration.success) return registration
 
-      // 注册成功后自动登录
-      return await login({
-        username: userData.username,
-        password: userData.password
-      })
-    } catch (err: any) {
-      error.value = err.response?.data?.detail || '注册失败'
-      return { success: false, error: error.value }
-    } finally {
-      isLoading.value = false
-    }
+    // 注册成功后自动登录，并保留登录动作原有的返回契约。
+    return login({
+      username: userData.username,
+      password: userData.password
+    })
   }
 
   const logout = async () => {
-    user.value = null
-    await authAPI.logout()
-    window.location.href = '/login'
+    identity.clear()
+    try {
+      await authAPI.logout()
+    } catch {
+      // Local credentials are already cleared; server expiry remains the fallback.
+    } finally {
+      window.location.href = '/login'
+    }
   }
 
   const getCurrentUser = async () => {
-    try {
-      if (!apiUtils.isAuthenticated()) {
-        return { success: false, error: '未登录' }
-      }
-
-      const response = await authAPI.getCurrentUser()
-      user.value = response.data
-      apiUtils.setUserInfo(response.data)
-
-      return { success: true }
-    } catch (err: any) {
-      error.value = err.response?.data?.detail || '获取用户信息失败'
-      return { success: false, error: error.value }
+    if (!apiUtils.isAuthenticated()) {
+      return { success: false, error: '未登录' }
     }
+    const request = identity.capture()
+    return run(
+      async () => {
+        const response = await authAPI.getCurrentUser()
+        if (identity.replace(request, response.data)) apiUtils.setUserInfo(response.data)
+      },
+      '获取用户信息失败',
+      { trackLoading: false },
+    )
   }
 
   const refreshUserProgress = async () => {
     try {
       if (!user.value) return
+      const request = identity.capture()
 
       const response = await authAPI.getCurrentUser()
-      if (response.data) {
-        user.value = { ...user.value, ...response.data }
-        apiUtils.setUserInfo(user.value)
+      if (response.data && identity.isCurrent(request) && user.value) {
+        const updatedUser = { ...user.value, ...response.data }
+        identity.replace(request, updatedUser)
+        apiUtils.setUserInfo(updatedUser)
       }
     } catch (err) {
       console.warn('刷新用户进度失败:', err)
@@ -122,56 +121,45 @@ export const useAuthStore = defineStore('auth', () => {
 
   const updateUserInfo = (newUserInfo: Partial<User>) => {
     if (user.value) {
-      user.value = { ...user.value, ...newUserInfo }
-      apiUtils.setUserInfo(user.value)
+      const request = identity.capture()
+      const updatedUser = { ...user.value, ...newUserInfo }
+      identity.replace(request, updatedUser)
+      apiUtils.setUserInfo(updatedUser)
     }
   }
 
   const saveProfile = async (profile: { email?: string; full_name?: string; age?: number }) => {
-    try {
-      isLoading.value = true
-      error.value = null
+    const request = identity.capture()
+    return run(async () => {
       const response = await usersAPI.updateProfile(profile)
-      user.value = response.data
-      apiUtils.setUserInfo(response.data)
-      return { success: true, data: response.data }
-    } catch (err: any) {
-      error.value = err.response?.data?.detail || '保存账号资料失败'
-      return { success: false, error: error.value }
-    } finally {
-      isLoading.value = false
-    }
+      if (identity.replace(request, response.data)) apiUtils.setUserInfo(response.data)
+      return response.data as User
+    }, '保存账号资料失败')
   }
 
   const changePassword = async (currentPassword: string, newPassword: string) => {
-    try {
-      isLoading.value = true
-      error.value = null
+    const request = identity.capture()
+    return run(async () => {
       await usersAPI.changePassword({
         current_password: currentPassword,
         new_password: newPassword,
       })
+      if (!identity.isCurrent(request)) return
       authAPI.clearLocal()
-      user.value = null
-      return { success: true }
-    } catch (err: any) {
-      error.value = err.response?.data?.detail || '修改密码失败'
-      return { success: false, error: error.value }
-    } finally {
-      isLoading.value = false
-    }
+      identity.clear()
+    }, '修改密码失败')
   }
 
   // 刷新令牌仅存在 HttpOnly Cookie；页面重载时换取新的内存访问令牌。
   const initializeAuth = async () => {
+    const request = identity.beginReplacement()
     try {
       const session = await authAPI.refreshToken()
-      apiUtils.setAuthToken(session.access_token)
-      apiUtils.setUserInfo(session.user)
-      user.value = session.user
+      applyAuthenticatedSession(request, session)
     } catch {
+      if (!identity.isCurrent(request)) return
       authAPI.clearLocal()
-      user.value = null
+      identity.clear()
     }
   }
 

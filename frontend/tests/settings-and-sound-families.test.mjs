@@ -63,22 +63,31 @@ test('phoneme player supports ordered human recordings', async () => {
   const player = await source('../src/components/PhonemeAudio.vue')
 
   assert.match(player, /srcs\?: string\[\]/)
-  assert.match(player, /audio\.onended/)
+  assert.match(player, /nextAudio\.onended/)
   assert.match(player, /playNext/)
   assert.match(player, /emit\('finished'\)/)
+  assert.match(player, /createGenerationGuard\(\)/)
+  assert.match(player, /if \(isPlaying\.value \|\| isLoading\.value\)/)
+  assert.match(player, /if \(!playbackGeneration\.isCurrent\(request\) \|\| audio !== nextAudio\) return/)
+  assert.match(player, /activeAudio\.onended = null/)
 })
 
 test('rule library exposes the PDF-informed sound-family map without replacing reviewed data', async () => {
-  const rules = await source('../src/views/Rules.vue')
+  const [rules, explorer, examples] = await Promise.all([
+    source('../src/views/Rules.vue'),
+    source('../src/components/PhonicsFamilyExplorer.vue'),
+    source('../src/components/PhonicsFamilyExamples.vue'),
+  ])
+  const familyView = [rules, explorer, examples].join('\n')
 
-  assert.match(rules, /按字母找声音/)
-  assert.match(rules, /按声音找拼写/)
-  assert.match(rules, /soundFamilies/)
-  assert.match(rules, /meaning/)
-  assert.match(rules, /以课程中已核验的规则为准/)
-  assert.match(rules, /family\.sounds/)
-  assert.match(rules, /sound\.audioUrls/)
-  assert.match(rules, /听代表词/)
+  assert.match(familyView, /按字母找声音/)
+  assert.match(familyView, /按声音找拼写/)
+  assert.match(familyView, /soundFamilies/)
+  assert.match(familyView, /meaning/)
+  assert.match(familyView, /以课程中已核验的规则为准/)
+  assert.match(familyView, /family\.sounds/)
+  assert.match(familyView, /sound\.audioUrls/)
+  assert.match(familyView, /听代表词/)
 })
 
 test('mobile navigation keeps Chinese labels on one line', async () => {

@@ -32,7 +32,7 @@ const learningStore = useLearningStore()
 const stateLabel: Record<string, string> = { secure: '已认证', current: '正在学习', locked: '尚未解锁' }
 
 onMounted(async () => {
-  await Promise.all([learningStore.loadProgress(), learningStore.loadLearningPath()])
+  await learningStore.loadLearningPath()
 })
 </script>
 

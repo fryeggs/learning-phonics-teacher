@@ -1,10 +1,10 @@
 <template>
-  <main class="auth-page">
-    <section class="auth-card">
-      <p class="eyebrow">开始学习</p>
-      <h1>创建学习账号</h1>
-      <p class="subtitle">系统会记录自然拼读规则、读写证据和复习安排。</p>
-
+  <AuthShell
+    eyebrow="开始学习"
+    title="创建学习账号"
+    subtitle="系统会记录自然拼读规则、读写证据和复习安排。"
+    max-width="520px"
+  >
       <form class="auth-form" @submit.prevent="handleRegister">
         <label>
           用户名
@@ -42,13 +42,13 @@
       </p>
 
       <el-alert v-if="authStore.error || localError" type="error" :title="localError || authStore.error || ''" show-icon />
-    </section>
-  </main>
+  </AuthShell>
 </template>
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import AuthShell from '@/components/AuthShell.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -91,68 +91,16 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-.auth-page {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: #f8fafc;
-}
-
-.auth-card {
-  width: min(520px, 100%);
-  border: 1px solid #dbe3ef;
-  border-radius: 8px;
-  background: #fff;
-  padding: 28px;
-}
-
-.eyebrow {
-  margin: 0;
-  color: #0369a1;
-  font-weight: 700;
-}
-
-h1 {
-  margin: 8px 0;
-  color: #0f172a;
-}
-
-.subtitle,
 .switch {
   color: #64748b;
 }
 
 .auth-form {
-  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin: 22px 0;
-}
-
-label {
-  display: grid;
-  gap: 7px;
-  color: #334155;
-  font-weight: 700;
-}
-
-input {
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 12px;
-  font: inherit;
 }
 
 button {
   grid-column: 1 / -1;
-  border: 0;
-  border-radius: 8px;
-  padding: 12px;
-  background: #2563eb;
-  color: #fff;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 .password-tip {

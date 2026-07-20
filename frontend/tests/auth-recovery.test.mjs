@@ -39,14 +39,16 @@ test('refresh token stays out of browser storage and uses credentials cookies', 
 })
 
 test('administrator console surfaces pending recovery requests', async () => {
-  const [admin, api] = await Promise.all([
+  const [admin, temporaryPasswordForm, api] = await Promise.all([
     source('../src/views/AdminUsers.vue'),
+    source('../src/components/TemporaryPasswordForm.vue'),
     source('../src/services/api.ts'),
   ])
 
   assert.match(admin, /忘记密码申请/)
   assert.match(admin, /设置临时密码/)
-  assert.match(admin, /minlength="12"/)
+  assert.match(admin, /TemporaryPasswordForm/)
+  assert.match(temporaryPasswordForm, /minlength="12"/)
   assert.match(admin, /listPasswordResetRequests/)
   assert.match(api, /\/admin\/password-reset-requests/)
 })

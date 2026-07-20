@@ -8,12 +8,13 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, event, func, select
 from sqlalchemy.orm import sessionmaker
 
 from app.models.database import Base
 from app.models.phonics import (
     PhonicsCertificationEvidence,
+    PhonicsDailyActivity,
     PhonicsProgress,
     PhonicsRule,
     PhonicsSkillEvidence,
@@ -23,7 +24,15 @@ from app.models.phonics import (
 from app.models.user import User
 from app.data.phonics_stories import DECODABLE_STORIES
 from app.data.phonics_seed import STARTER_PRACTICE_WORDS
+from app.services.phonics_curriculum import PhonicsCurriculumCatalog
+from app.services.phonics_analysis import segment_role
+from app.services.phonics_dashboard import PhonicsDashboardProjector
+from app.services.phonics_foundation import PhonicsFoundationService
+from app.services.phonics_lesson_builder import PhonicsLessonBuilder
+from app.services.phonics_progress_writer import PhonicsProgressWriter
+from app.services.phonics_session_evaluator import PhonicsSessionEvaluator
 from app.services.phonics_service import PhonicsService
+from app.services.phonics_word_selector import PhonicsWordSelector
 
 
 def make_session():
@@ -42,6 +51,36 @@ def make_session():
     db.commit()
     db.refresh(user)
     return db, user
+
+
+def run_with_sql_capture(db, action):
+    engine = db.get_bind()
+    statements = []
+
+    def capture_statement(
+        _connection,
+        _cursor,
+        statement,
+        _parameters,
+        _context,
+        _executemany,
+    ):
+        statements.append(" ".join(statement.lower().split()))
+
+    event.listen(engine, "before_cursor_execute", capture_statement)
+    try:
+        result = action()
+    finally:
+        event.remove(engine, "before_cursor_execute", capture_statement)
+    return result, statements
+
+
+def phonics_reference_read_counts(statements):
+    selects = [statement for statement in statements if statement.startswith("select")]
+    return {
+        "rules": sum(" from phonics_rules" in statement for statement in selects),
+        "words": sum(" from phonics_words" in statement for statement in selects),
+    }
 
 
 def test_seed_contains_pdf_course_sequence():
@@ -137,6 +176,23 @@ def test_foundation_quick_blend_requires_a_real_hands_on_word_change():
     assert completed["completed_count"] == 3
 
 
+def test_focused_foundation_service_matches_the_public_facade_and_persists_for_it():
+    db, user = make_session()
+    facade = PhonicsService(db)
+    facade_status = facade.get_foundation_status(user.id)
+    foundation = PhonicsFoundationService(db)
+
+    assert foundation.get_status(user.id) == facade_status
+
+    first = facade_status["next_item"]
+    focused_status = foundation.complete(user.id, first["rule_id"], 1, 3)
+
+    assert focused_status == facade.get_foundation_status(user.id)
+    assert focused_status["completed_count"] == 1
+    assert db.query(PhonicsProgress).count() == 0
+    assert db.query(PhonicsSkillEvidence).count() == 0
+
+
 def test_starter_rules_have_three_cumulative_words_for_both_learning_directions():
     db, _ = make_session()
     service = PhonicsService(db)
@@ -147,10 +203,14 @@ def test_starter_rules_have_three_cumulative_words_for_both_learning_directions(
             PhonicsRule.grapheme == grapheme,
             PhonicsRule.lesson_order <= 8,
         ).one()
-        actual = [word.word for word in service._ordered_practice_words(rule)]
+        ordered_words = PhonicsWordSelector.ordered_practice_words(rule)
+        actual = [word.word for word in ordered_words]
         assert actual[:3] == expected_words
         assert len(set(actual[:3])) == 3
-        assert all(word.to_dict()["word_ipa"].startswith("/") for word in service._ordered_practice_words(rule)[:3])
+        assert all(
+            word.to_dict()["word_ipa"].startswith("/")
+            for word in ordered_words[:3]
+        )
 
 
 def test_pat_has_complete_cvc_sound_map_in_ipa():
@@ -167,7 +227,10 @@ def test_pat_has_complete_cvc_sound_map_in_ipa():
     assert pat.grapheme_segments.split("|") == ["p", "a", "t"]
     assert pat.phoneme_segments.split("|") == ["/p/", "/æ/", "/t/"]
 
-    item = service._build_item(pat, "encoding")
+    item = PhonicsLessonBuilder(db, service.word_analyzer).build_item(
+        pat,
+        "encoding",
+    )
     assert [
         {key: segment[key] for key in ("grapheme", "phoneme", "role", "role_label")}
         for segment in item["sound_map"]
@@ -181,19 +244,114 @@ def test_pat_has_complete_cvc_sound_map_in_ipa():
     assert item["word_ipa"] == "/pæt/"
 
 
-def test_segment_roles_follow_sound_units_instead_of_literal_vowel_letters():
-    db, _ = make_session()
+def test_lesson_builder_matches_public_feedback_contracts():
+    db, user = make_session()
     service = PhonicsService(db)
+    service.ensure_seed_data()
+    pat = db.query(PhonicsWord).filter(PhonicsWord.word == "pat").one()
+    builder = PhonicsLessonBuilder(db, service.word_analyzer)
 
-    assert service._segment_role("y", "/iː/") == {"role": "vowel", "role_label": "元音"}
-    assert service._segment_role("igh", "/aɪ/") == {"role": "vowel-team", "role_label": "元音字母组合"}
-    assert service._segment_role("sh", "/ʃ/") == {"role": "consonant-team", "role_label": "辅音字母组合"}
-    assert service._segment_role("tion", "/ʃən/", rule_type="word-ending") == {
+    for prompt_type in ("encoding", "decoding"):
+        assert builder.build_item(pat, prompt_type)["prompt_type"] == prompt_type
+
+    session = service.start_session(user.id, "adaptive", 1)
+    expected_feedback = builder.feedback(session["current_item"], "wrong", False)
+    result = service.submit_answer(user.id, session["session_id"], "wrong")
+
+    assert result["feedback"] == expected_feedback
+    story = builder.build_story_item(pat.rule)
+    assert story["prompt_type"] == "comprehension"
+    assert story["story"]["word_help"]
+    assert builder.normalize_answer(" /p/ ", "decoding") == "p"
+
+
+def test_word_selector_matches_public_diagnostic_teacher_and_adaptive_sessions():
+    db, user = make_session()
+    service = PhonicsService(db)
+    service.ensure_seed_data()
+    selector = PhonicsWordSelector(db, service.progress_reader)
+
+    expected_diagnostic = selector.select_diagnostic_words(6, "some")
+    diagnostic = service.start_session(
+        user.id,
+        "diagnostic",
+        6,
+        learner_stage="some",
+    )
+    diagnostic_items = service.get_active_session_items(diagnostic["session_id"])
+    assert [item["word_id"] for item in diagnostic_items] == [
+        word.id for word in expected_diagnostic
+    ]
+
+    expected_teacher = selector.select_teacher_words(user.id, 6)
+    teacher = service.start_session(user.id, "teacher", 6)
+    teacher_items = [
+        item
+        for item in service.get_active_session_items(teacher["session_id"])
+        if item.get("word_id")
+    ]
+    assert [
+        (item["word_id"], item["practice_kind"])
+        for item in teacher_items
+    ] == [(word.id, practice_kind) for word, practice_kind in expected_teacher]
+
+    expected_adaptive = selector.select_words(user.id, "adaptive", 4)
+    adaptive = service.start_session(user.id, "adaptive", 4)
+    adaptive_items = service.get_active_session_items(adaptive["session_id"])
+    assert [item["word_id"] for item in adaptive_items] == [
+        word.id for word in expected_adaptive
+    ]
+
+def test_session_evaluator_matches_real_repair_and_completion_results():
+    db, user = make_session()
+    service = PhonicsService(db)
+    repair_session = service.start_session(user.id, "adaptive", 1)
+    original_items = service.get_active_session_items(repair_session["session_id"])
+    source_item = original_items[0]
+    evaluator = PhonicsSessionEvaluator(db, service.progress_reader)
+    lesson_builder = PhonicsLessonBuilder(db, service.word_analyzer)
+    repair_id = f"{source_item['rule_id']}:{source_item['prompt_type']}"
+    expected_check = evaluator.build_repair_exit_check(
+        source_item,
+        original_items,
+        repair_id,
+        lesson_builder,
+    )
+
+    service.submit_answer(user.id, repair_session["session_id"], "wrong")
+    repaired_items = service.get_active_session_items(repair_session["session_id"])
+    assert repaired_items[-1] == expected_check
+
+    completion_session = service.start_session(user.id, "adaptive", 1)
+    completion = service.submit_answer(
+        user.id,
+        completion_session["session_id"],
+        completion_session["current_item"]["expected_answer"],
+    )
+    row = (
+        db.query(PhonicsStudySession)
+        .filter(PhonicsStudySession.session_id == completion_session["session_id"])
+        .one()
+    )
+    expected_summary = PhonicsSessionEvaluator.build_summary(
+        json.loads(row.items_json),
+        json.loads(row.answers_json),
+        row.correct_count,
+        completion["feedback"],
+    )
+    assert completion["summary"] == expected_summary
+
+
+def test_segment_roles_follow_sound_units_instead_of_literal_vowel_letters():
+    assert segment_role("y", "/iː/") == {"role": "vowel", "role_label": "元音"}
+    assert segment_role("igh", "/aɪ/") == {"role": "vowel-team", "role_label": "元音字母组合"}
+    assert segment_role("sh", "/ʃ/") == {"role": "consonant-team", "role_label": "辅音字母组合"}
+    assert segment_role("tion", "/ʃən/", rule_type="word-ending") == {
         "role": "ending",
         "role_label": "固定词尾",
     }
-    assert service._segment_role("e", "/∅/") == {"role": "silent", "role_label": "不发音字母"}
-    assert service._segment_role("said", "/sɛd/", is_tricky=True) == {
+    assert segment_role("e", "/∅/") == {"role": "silent", "role_label": "不发音字母"}
+    assert segment_role("said", "/sɛd/", is_tricky=True) == {
         "role": "irregular",
         "role_label": "不规则词",
     }
@@ -302,6 +460,53 @@ def test_search_finds_grapheme_and_word():
     assert by_word[0]["words"][0]["word"] == "cake"
 
 
+def test_curriculum_catalog_matches_facade_and_batches_rule_words():
+    db, _ = make_session()
+    facade = PhonicsService(db)
+    catalog = PhonicsCurriculumCatalog(db)
+    catalog.ensure_seed_data()
+
+    assert catalog.get_curriculum() == facade.get_curriculum()
+    assert catalog.search("igh") == facade.search("igh")
+    assert catalog.search("cake") == facade.search("cake")
+
+    queries = []
+
+    def record_query(*_args):
+        queries.append(1)
+
+    event.listen(db.get_bind(), "before_cursor_execute", record_query)
+    try:
+        db.expire_all()
+        catalog.get_curriculum()
+        assert len(queries) == 2
+        queries.clear()
+        db.expire_all()
+        catalog.search("")
+        assert len(queries) == 2
+    finally:
+        event.remove(db.get_bind(), "before_cursor_execute", record_query)
+
+
+def test_curriculum_catalog_preserves_cached_and_forced_commit_boundaries():
+    db, _ = make_session()
+    catalog = PhonicsCurriculumCatalog(db)
+    catalog.ensure_seed_data()
+    commits = []
+
+    def record_commit(_session):
+        commits.append(1)
+
+    event.listen(db, "after_commit", record_commit)
+    try:
+        catalog.ensure_seed_data()
+        assert commits == []
+        catalog.ensure_seed_data(force=True)
+        assert commits == [1]
+    finally:
+        event.remove(db, "after_commit", record_commit)
+
+
 def test_answer_feedback_explains_spelling_and_updates_progress():
     db, user = make_session()
     service = PhonicsService(db)
@@ -328,6 +533,15 @@ def test_analyze_unknown_word_returns_teacher_steps():
     assert any(match["grapheme"] == "igh" for match in analysis["matches"])
     assert analysis["teacher_steps"]
     assert "unknown_parts" in analysis
+
+
+def test_service_facade_and_reusable_analyzer_return_identical_contracts():
+    db, _ = make_session()
+    service = PhonicsService(db)
+    service.ensure_seed_data()
+
+    for word in ("cake", "said", "bright", "claude", "plough"):
+        assert service.analyze_word(word) == service.word_analyzer.analyze(word)
 
 
 def test_analyzer_rejects_input_without_an_english_word():
@@ -410,11 +624,14 @@ def test_analyzer_prefers_curated_course_word_sound_maps():
         assert analysis["confidence"] == "high"
         assert all(match["positions"] for match in analysis["matches"])
         assert all(len(match["possible_phonemes"]) == 1 for match in analysis["matches"])
+        assert analysis["pronunciation_hint"]
+        assert "/" not in analysis["pronunciation_hint"]
 
     people = service.analyze_word("people")
     assert people["is_tricky"] is True
     assert len(people["matches"]) == 1
     assert people["matches"][0]["role"] == "irregular"
+    assert people["pronunciation_hint"] == "皮普尔"
 
     cake = service.analyze_word("cake")
     split = next(match for match in cake["matches"] if match["grapheme"] == "a_e")
@@ -432,6 +649,15 @@ def test_analyzer_prefers_curated_course_word_sound_maps():
     assert not any("/" in step for step in claude["teacher_steps"] + claude["spelling_steps"])
     assert claude["teacher_steps"][-1] == "连读：按顺序把 4 个声音滑在一起，读出 claude。"
     assert all(match["sound_hint"] for match in claude["matches"])
+
+    pat = service.analyze_word("pat")
+    assert pat["pronunciation_hint"] == "帕特"
+
+    bright = service.analyze_word("bright")
+    assert bright["pronunciation_hint"] == "布赖特"
+
+    city = service.analyze_word("city")
+    assert city["pronunciation_hint"] == "西提"
 
     unseen = service.analyze_word("plough")
     assert unseen["analysis_source"] == "rule-heuristic"
@@ -477,6 +703,30 @@ def test_dashboard_tracks_daily_goal_streak_and_plan():
     assert dashboard["daily_goal"] == 10
     assert dashboard["streak_days"] == 1
     assert dashboard["daily_plan"]["remaining"] == 9
+
+
+def test_dashboard_projector_matches_the_public_facade_without_writes():
+    db, user = make_session()
+    service = PhonicsService(db)
+    service.ensure_seed_data()
+    curriculum = service.get_curriculum()
+    projector = PhonicsDashboardProjector(db, service.progress_reader)
+    commits = []
+
+    def record_commit(_session):
+        commits.append(1)
+
+    event.listen(db, "after_commit", record_commit)
+    try:
+        assert projector.pronunciation_summary(
+            user.id
+        ) == service.get_pronunciation_summary(user.id)
+        assert projector.dashboard(user.id, 7) == service.get_dashboard(user.id, 7)
+        assert projector.progress(user.id, curriculum) == service.get_progress(user.id)
+    finally:
+        event.remove(db, "after_commit", record_commit)
+
+    assert commits == []
 
 
 def test_dashboard_describes_the_actual_next_foundation_sound_before_word_lessons():
@@ -533,6 +783,63 @@ def test_skill_evidence_tracks_decoding_and_encoding_separately():
     assert first_rule["decoding"]["total_attempts"] == 1
     assert first_rule["encoding"]["total_attempts"] == 0
     assert first_rule["is_secure"] is False
+    assert evidence == service.progress_reader.skill_evidence(user.id)
+
+
+def test_progress_writer_persists_guided_work_without_independent_certification():
+    db, user = make_session()
+    facade = PhonicsService(db)
+    facade.ensure_seed_data()
+    word = db.query(PhonicsWord).order_by(PhonicsWord.id).first()
+    writer = PhonicsProgressWriter(db)
+
+    writer.record_attempt(
+        user.id,
+        {
+            "rule_id": word.rule_id,
+            "word_id": word.id,
+            "prompt_type": "decoding",
+        },
+        True,
+        used_hint=True,
+        response_time=30,
+    )
+
+    progress = db.query(PhonicsProgress).one()
+    skill = db.query(PhonicsSkillEvidence).one()
+    certification = db.query(PhonicsCertificationEvidence).one()
+    activity = db.query(PhonicsDailyActivity).one()
+    assert progress.needs_practice is True
+    assert progress.next_review is not None
+    assert skill.correct_count == 1
+    assert certification.independent_correct == 0
+    assert certification.distinct_word_ids == ""
+    assert activity.attempts == 1
+    assert activity.correct_answers == 1
+
+
+def test_answer_submission_preserves_the_four_existing_commit_boundaries():
+    db, user = make_session()
+    service = PhonicsService(db)
+    session = service.start_session(user.id, "adaptive", 1)
+    commits = []
+
+    def record_commit(_session):
+        commits.append(1)
+
+    event.listen(db, "after_commit", record_commit)
+    try:
+        service.submit_answer(
+            user.id,
+            session["session_id"],
+            session["current_item"]["expected_answer"],
+            response_time=4,
+            used_hint=False,
+        )
+    finally:
+        event.remove(db, "after_commit", record_commit)
+
+    assert len(commits) == 4
 
 
 def test_learning_path_requires_both_directions_before_unlocking_next_unit():
@@ -547,6 +854,33 @@ def test_learning_path_requires_both_directions_before_unlocking_next_unit():
     assert path["units"][0]["state"] == "current"
     assert path["units"][1]["state"] == "locked"
     assert path["teacher_plan"]["missing_direction"] == "encoding"
+    assert path == service.progress_reader.learning_path(user.id)
+
+
+def test_learning_path_reuses_one_active_rule_snapshot():
+    db, user = make_session()
+    service = PhonicsService(db)
+    service.ensure_seed_data()
+    user_id = user.id
+
+    path, statements = run_with_sql_capture(
+        db,
+        lambda: service.progress_reader.learning_path(user_id),
+    )
+
+    selects = [statement for statement in statements if statement.startswith("select")]
+    assert [unit["slug"] for unit in path["units"]] == [
+        "starter",
+        "short-vowels",
+        "consonant-teams",
+        "long-vowels",
+        "complex-vowels",
+        "endings",
+    ]
+    assert sum(" from phonics_rules" in statement for statement in selects) == 1
+    assert sum(" from phonics_skill_evidence" in statement for statement in selects) == 1
+    assert sum(" from phonics_certification_evidence" in statement for statement in selects) == 1
+    assert len(selects) == 3
 
 
 def test_teacher_session_mixes_focus_recall_transfer_and_finishes_with_a_story():
@@ -817,6 +1151,24 @@ def test_decoding_item_has_three_playable_curriculum_sound_choices():
     assert all(choice["sound_audio_url"] or choice["sound_audio_kind"] == "anchor-word-only" for choice in choices)
 
 
+def test_teacher_session_reference_reads_do_not_grow_with_decoding_item_count():
+    counts = {}
+    for target_count in (2, 6):
+        db, user = make_session()
+        service = PhonicsService(db)
+        service.ensure_seed_data()
+        _, statements = run_with_sql_capture(
+            db,
+            lambda: service.start_session(user.id, "teacher", target_count),
+        )
+        counts[target_count] = phonics_reference_read_counts(statements)
+        db.close()
+
+    assert counts[2] == counts[6]
+    assert counts[6]["rules"] <= 5
+    assert counts[6]["words"] <= 4
+
+
 def test_decoding_choice_value_is_accepted_by_existing_answer_flow():
     db, user = make_session()
     service = PhonicsService(db)
@@ -958,10 +1310,30 @@ def test_active_session_is_recovered_from_database_by_a_new_service_instance():
     assert recovered["progress"] == started["progress"]
 
 
+def test_starting_a_session_replaces_the_prior_active_session():
+    db, user = make_session()
+    service = PhonicsService(db)
+
+    first = service.start_session(user.id, "adaptive", 1)
+    second = service.start_session(user.id, "adaptive", 1)
+    rows = (
+        db.query(PhonicsStudySession)
+        .filter(PhonicsStudySession.user_id == user.id)
+        .order_by(PhonicsStudySession.id)
+        .all()
+    )
+
+    assert [row.session_id for row in rows] == [
+        first["session_id"],
+        second["session_id"],
+    ]
+    assert [row.status for row in rows] == ["abandoned", "active"]
+
+
 def test_recovered_legacy_session_is_upgraded_with_decoding_choices():
     db, user = make_session()
     service = PhonicsService(db)
-    started = service.start_session(user.id, "teacher", 2)
+    started = service.start_session(user.id, "teacher", 6)
     row = db.query(PhonicsStudySession).filter(
         PhonicsStudySession.session_id == started["session_id"]
     ).one()
@@ -971,11 +1343,17 @@ def test_recovered_legacy_session_is_upgraded_with_decoding_choices():
     row.items_json = json.dumps(items, ensure_ascii=False)
     db.commit()
 
-    recovered = PhonicsService(db).get_current_session(user.id)
+    recovered, statements = run_with_sql_capture(
+        db,
+        lambda: PhonicsService(db).get_current_session(user.id),
+    )
 
     assert len(recovered["current_item"]["answer_choices"]) == 3
     persisted = json.loads(row.items_json)
-    assert len(persisted[0]["answer_choices"]) == 3
+    decoding_items = [item for item in persisted if item["prompt_type"] == "decoding"]
+    assert len(decoding_items) == 3
+    assert all(len(item["answer_choices"]) == 3 for item in decoding_items)
+    assert phonics_reference_read_counts(statements) == {"rules": 1, "words": 2}
 
 
 def test_active_session_is_private_and_disappears_after_completion():
@@ -1017,6 +1395,26 @@ def test_pronunciation_attempt_is_recorded_without_changing_mastery_evidence():
     assert service.get_skill_evidence(user.id) == before
 
 
+def test_pronunciation_summary_uses_two_bounded_queries():
+    db, user = make_session()
+    user_id = user.id
+    service = PhonicsService(db)
+    service.record_pronunciation_attempt(user_id, "pat", "pat", True)
+
+    summary, statements = run_with_sql_capture(
+        db,
+        lambda: service.get_pronunciation_summary(user_id),
+    )
+
+    assert summary["total_attempts"] == 1
+    assert summary["recognized_attempts"] == 1
+    assert len([
+        statement
+        for statement in statements
+        if statement.startswith("select")
+    ]) == 2
+
+
 def test_current_session_lookup_initializes_a_fresh_database(tmp_path):
     engine = create_engine(f"sqlite:///{tmp_path / 'fresh.db'}", connect_args={"check_same_thread": False})
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -1034,6 +1432,43 @@ def test_current_session_lookup_initializes_a_fresh_database(tmp_path):
     db.refresh(user)
 
     assert PhonicsService(db).get_current_session(user.id) is None
+
+
+def test_current_session_schema_check_runs_once_per_database(tmp_path, monkeypatch):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'schema-cache.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    TestingSessionLocal = sessionmaker(
+        autocommit=False,
+        autoflush=False,
+        bind=engine,
+    )
+    User.__table__.create(bind=engine)
+    db = TestingSessionLocal()
+    user = User(
+        username="schema-cache-learner",
+        email="schema-cache-learner@example.com",
+        password_hash="not-used",
+        full_name="Schema Cache Learner",
+        age=8,
+    )
+    db.add(user)
+    db.commit()
+    user_id = user.id
+    create_calls = []
+    original_create_all = Base.metadata.create_all
+
+    def record_create_all(*args, **kwargs):
+        create_calls.append(1)
+        return original_create_all(*args, **kwargs)
+
+    monkeypatch.setattr(Base.metadata, "create_all", record_create_all)
+
+    service = PhonicsService(db)
+    assert service.get_current_session(user_id) is None
+    assert service.get_current_session(user_id) is None
+    assert create_calls == [1]
 
 
 def test_pronunciation_attempt_rejects_words_outside_the_course():

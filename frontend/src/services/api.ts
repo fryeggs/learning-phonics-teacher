@@ -1,9 +1,26 @@
 // API服务层 - 与后端API通信
 import axios from 'axios'
+import { readStorageJson, removeStorageItem, writeStorageJson } from '@/utils/browserStorage'
+import { createGenerationGuard } from '@/utils/generationGuard'
+import { isTokenExpiringSoon } from '@/utils/tokenExpiry.mjs'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 let accessToken: string | null = null
-localStorage.removeItem('access_token')
+const credentialGeneration = createGenerationGuard()
+removeStorageItem(localStorage, 'access_token')
+
+const establishLocalCredentials = (token: string, user: unknown) => {
+  const generation = credentialGeneration.advance()
+  accessToken = token
+  writeStorageJson(localStorage, 'user_info', user)
+  return generation
+}
+
+const clearLocalCredentials = () => {
+  credentialGeneration.advance()
+  accessToken = null
+  removeStorageItem(localStorage, 'user_info')
+}
 const clientConfig = {
   baseURL: API_BASE_URL,
   timeout: 10000,
@@ -23,8 +40,17 @@ api.interceptors.request.use(
     const token = accessToken
     if (token) {
       // 检查token是否即将过期，如果是则尝试刷新
-      if (await isTokenExpiringSoon(token)) {
-        await refreshTokenIfNeeded()
+      if (isTokenExpiringSoon(token)) {
+        const refresh = await refreshTokenIfNeeded()
+        if (
+          refresh.status === 'superseded'
+          || (
+            refresh.status === 'refreshed'
+            && !credentialGeneration.isCurrent(refresh.generation)
+          )
+        ) {
+          throw new axios.CanceledError('Authentication changed while refreshing')
+        }
         // 获取新的token
         const newToken = accessToken
         if (newToken) {
@@ -56,18 +82,23 @@ api.interceptors.response.use(
     ) {
       error.config._retry = true
       // Token过期，尝试刷新token
-      const refreshSuccess = await refreshTokenIfNeeded()
-      if (refreshSuccess) {
+      const refresh = await refreshTokenIfNeeded()
+      if (
+        refresh.status === 'refreshed'
+        && credentialGeneration.isCurrent(refresh.generation)
+      ) {
         // 重新发送原请求
         const newToken = accessToken
         if (newToken) {
           error.config.headers.Authorization = `Bearer ${newToken}`
           return api.request(error.config)
         }
-      } else {
+      } else if (
+        refresh.status === 'failed'
+        && credentialGeneration.isCurrent(refresh.generation)
+      ) {
         // 刷新失败，清除本地存储并跳转到登录页
-        accessToken = null
-        localStorage.removeItem('user_info')
+        clearLocalCredentials()
         window.location.href = '/login'
       }
     }
@@ -101,18 +132,11 @@ export const authAPI = {
 
   // 登出
   logout: async () => {
-    try {
-      await refreshApi.post('/auth/logout')
-    } finally {
-      accessToken = null
-      localStorage.removeItem('user_info')
-    }
+    clearLocalCredentials()
+    await refreshApi.post('/auth/logout')
   },
 
-  clearLocal: () => {
-    accessToken = null
-    localStorage.removeItem('user_info')
-  },
+  clearLocal: clearLocalCredentials,
 
   // 刷新token
   refreshToken: async () => {
@@ -215,37 +239,30 @@ export const phonicsAPI = {
     api.post(`/phonics/session/${sessionId}/answer`, payload)
 }
 
-// Token刷新相关函数
-const isTokenExpiringSoon = async (token: string): Promise<boolean> => {
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]))
-    const exp = payload.exp * 1000 // 转换为毫秒
-    const now = Date.now()
-    const timeUntilExpire = exp - now
+type RefreshOutcome =
+  | { status: 'refreshed'; generation: number }
+  | { status: 'failed'; generation: number }
+  | { status: 'superseded' }
 
-    // 只在 60 秒内到期时刷新，避免短令牌被每个请求重复轮换。
-    return timeUntilExpire < 60 * 1000
-  } catch {
-    return true // 如果解析失败，认为token无效
-  }
-}
+let activeRefresh: Promise<RefreshOutcome> | null = null
 
-let activeRefresh: Promise<boolean> | null = null
-
-const refreshTokenIfNeeded = async (): Promise<boolean> => {
+const refreshTokenIfNeeded = async (): Promise<RefreshOutcome> => {
+  if (!accessToken) return { status: 'superseded' }
   if (activeRefresh) return activeRefresh
-  activeRefresh = (async () => {
+  const generation = credentialGeneration.capture()
+  activeRefresh = (async (): Promise<RefreshOutcome> => {
     try {
       const response = await authAPI.refreshToken()
       const { access_token, user } = response
 
-      accessToken = access_token
-      localStorage.setItem('user_info', JSON.stringify(user))
+      if (!credentialGeneration.isCurrent(generation)) return { status: 'superseded' }
+      const refreshedGeneration = establishLocalCredentials(access_token, user)
 
-      return true
+      return { status: 'refreshed', generation: refreshedGeneration }
     } catch (error) {
+      if (!credentialGeneration.isCurrent(generation)) return { status: 'superseded' }
       console.error('Token refresh failed:', error)
-      return false
+      return { status: 'failed', generation }
     } finally {
       activeRefresh = null
     }
@@ -257,6 +274,7 @@ const refreshTokenIfNeeded = async (): Promise<boolean> => {
 export const apiUtils = {
   // 设置认证token
   setAuthToken: (token: string) => {
+    credentialGeneration.advance()
     accessToken = token
   },
 
@@ -271,15 +289,12 @@ export const apiUtils = {
   },
 
   // 设置用户信息
-  setUserInfo: (userInfo: any) => {
-    localStorage.setItem('user_info', JSON.stringify(userInfo))
+  setUserInfo: (userInfo: unknown) => {
+    writeStorageJson(localStorage, 'user_info', userInfo)
   },
 
   // 获取用户信息
-  getUserInfo: () => {
-    const userInfo = localStorage.getItem('user_info')
-    return userInfo ? JSON.parse(userInfo) : null
-  }
+  getUserInfo: () => readStorageJson(localStorage, 'user_info')
 }
 
 export default api

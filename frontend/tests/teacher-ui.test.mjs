@@ -5,9 +5,11 @@ import { assessPronunciation, normalizeSpeech } from '../src/utils/pronunciation
 import { chooseTeachingVoice, loadTeachingVoice } from '../src/utils/voiceSelection.mjs'
 
 const readView = (name) => readFile(new URL(`../src/views/${name}.vue`, import.meta.url), 'utf8')
+const readComponent = (name) => readFile(new URL(`../src/components/${name}.vue`, import.meta.url), 'utf8')
 
 test('encoding study hides the target spelling until feedback', async () => {
-  const source = await readView('Study')
+  const source = await readComponent('StudyLessonShell')
+  const study = await readView('Study')
   const store = await readFile(new URL('../src/stores/learning.ts', import.meta.url), 'utf8')
 
   assert.match(source, /<ColorCodedWord/)
@@ -15,13 +17,18 @@ test('encoding study hides the target spelling until feedback', async () => {
   assert.match(source, /buildStudyWordSegments/)
   assert.match(source, /v-else class="word-mask"/)
   assert.doesNotMatch(source, /<span class="word">\{\{ item\.word \}\}<\/span>/)
-  assert.match(source, /pendingCompletionSummary/)
+  assert.match(study, /pendingCompletionSummary/)
   assert.match(store, /pendingCompletionSummary/)
 })
 
 test('guided correction is separated from a different-word independent exit check', async () => {
-  const source = await readView('Study')
-  const store = await readFile(new URL('../src/stores/learning.ts', import.meta.url), 'utf8')
+  const [lesson, completion, labels] = await Promise.all([
+    readComponent('StudyLessonShell'),
+    readComponent('StudyCompletionCard'),
+    readFile(new URL('../src/utils/studyLabels.ts', import.meta.url), 'utf8'),
+  ])
+  const source = [lesson, completion, labels].join('\n')
+  const types = await readFile(new URL('../src/types/phonics.ts', import.meta.url), 'utf8')
 
   assert.match(source, /回教：只修一个音块/)
   assert.match(source, /回访：撤提示换词独立做/)
@@ -29,8 +36,8 @@ test('guided correction is separated from a different-word independent exit chec
   assert.match(source, /独立作答正确率/)
   assert.match(source, /同词引导重做只算练习，不会冒充独立掌握/)
   assert.match(source, /unresolved_errors/)
-  assert.match(store, /independent_accuracy_rate/)
-  assert.match(store, /repair_phase\?: 'guided' \| 'independent_check'/)
+  assert.match(types, /independent_accuracy_rate/)
+  assert.match(types, /repair_phase\?: 'guided' \| 'independent_check'/)
 })
 
 test('dashboard shows daily goal and streak supervision', async () => {
@@ -43,21 +50,27 @@ test('dashboard shows daily goal and streak supervision', async () => {
 })
 
 test('word analyzer shows one current sound with beginner Chinese cues', async () => {
-  const source = await readView('Rules')
+  const [rules, analyzer] = await Promise.all([
+    readView('Rules'),
+    readComponent('WordAnalysisPanel'),
+  ])
 
-  assert.match(source, /confidence/)
-  assert.match(source, /match\.sound_hint/)
-  assert.match(source, /pronunciation_hint/)
-  assert.match(source, /看块 → 说音 → 连读/)
-  assert.doesNotMatch(source, /possible_phonemes\.join/)
-  assert.match(source, /coverage_percent/)
-  assert.match(source, /课程校订切分/)
-  assert.match(source, /规则推测，需核对词典/)
+  assert.match(rules, /WordAnalysisPanel/)
+  assert.match(analyzer, /confidence/)
+  assert.match(analyzer, /match\.sound_hint/)
+  assert.match(analyzer, /pronunciation_hint/)
+  assert.match(analyzer, /整词中文近似/)
+  assert.match(analyzer, /整词国际音标/)
+  assert.match(analyzer, /看块 → 说音 → 连读/)
+  assert.doesNotMatch(analyzer, /possible_phonemes\.join/)
+  assert.match(analyzer, /coverage_percent/)
+  assert.match(analyzer, /课程校订切分/)
+  assert.match(analyzer, /规则推测，需核对词典/)
 })
 
 test('diagnostic flow and learning path are visible', async () => {
   const diagnostic = await readView('Diagnostic')
-  const study = await readView('Study')
+  const study = await readComponent('StudyLessonShell')
   const progress = await readView('Progress')
   const store = await readFile(new URL('../src/stores/learning.ts', import.meta.url), 'utf8')
 
@@ -66,6 +79,8 @@ test('diagnostic flow and learning path are visible', async () => {
   assert.match(study, /prompt_type === 'decoding'/)
   assert.match(progress, /learningPath/)
   assert.match(progress, /teacher_plan/)
+  assert.match(progress, /loadLearningPath\(\)/)
+  assert.doesNotMatch(progress, /loadProgress\(\)/)
   assert.match(store, /getLearningPath/)
 })
 
@@ -94,11 +109,18 @@ test('pronunciation matching is normalized but requires an exact word', () => {
 test('reference audio and read-aloud controls are visible in learning flows', async () => {
   const home = await readView('Home')
   const rules = await readView('Rules')
-  const study = await readView('Study')
+  const [lesson, foundation, familyExplorer, familyExamples] = await Promise.all([
+    readComponent('StudyLessonShell'),
+    readComponent('FoundationSoundLesson'),
+    readComponent('PhonicsFamilyExplorer'),
+    readComponent('PhonicsFamilyExamples'),
+  ])
+  const study = [lesson, foundation].join('\n')
+  const ruleLibrary = [rules, familyExplorer, familyExamples].join('\n')
   const pronunciation = await readFile(new URL('../src/components/PronunciationPractice.vue', import.meta.url), 'utf8')
 
   assert.match(home, /AudioPlayer/)
-  assert.match(rules, /AudioPlayer/)
+  assert.match(ruleLibrary, /AudioPlayer/)
   assert.match(study, /PronunciationPractice/)
   assert.match(pronunciation, /webkitSpeechRecognition/)
   assert.match(pronunciation, /navigator\.mediaDevices\.getUserMedia/)
@@ -108,6 +130,10 @@ test('reference audio and read-aloud controls are visible in learning flows', as
   assert.match(pronunciation, /系统识别为/)
   assert.match(pronunciation, /不是专业音素评分/)
   assert.match(pronunciation, /不上传服务器/)
+  assert.match(pronunciation, /const releaseRecordedAudio/)
+  assert.match(pronunciation, /if \(!disposed && recordedChunks\.length\)/)
+  assert.match(pronunciation, /recordedChunks = \[\]/)
+  assert.match(pronunciation, /onUnmounted\([\s\S]*releaseRecordedAudio\(\)/)
 })
 
 test('a learner can listen normally, listen slowly, then repeat', async () => {
@@ -121,8 +147,18 @@ test('a learner can listen normally, listen slowly, then repeat', async () => {
   assert.match(pronunciation, /:rate="0\.62"/)
   assert.match(pronunciation, /@finished="markReferenceHeard"/)
   assert.match(pronunciation, /!referenceHeard/)
-  assert.match(audio, /if \(isPlaying\.value\)/)
+  assert.match(audio, /if \(isPlaying\.value \|\| isLoading\.value\)/)
   assert.match(audio, /canceled.*interrupted/)
+})
+
+test('read-aloud cancels pending voice selection before playback or teardown', async () => {
+  const audio = await readComponent('AudioPlayer')
+
+  assert.match(audio, /createGenerationGuard\(\)/)
+  assert.match(audio, /if \(isPlaying\.value \|\| isLoading\.value\)/)
+  assert.match(audio, /const request = playbackGeneration\.capture\(\)/)
+  assert.match(audio, /if \(disposed \|\| !playbackGeneration\.isCurrent\(request\)\) return/)
+  assert.match(audio, /onUnmounted\(\(\) => \{[\s\S]*disposed = true[\s\S]*stop\(\)/)
 })
 
 test('teacher audio rejects effect voices and prefers a clear US voice', () => {
@@ -154,7 +190,7 @@ test('teacher audio waits for browser voices to load', async () => {
 
 test('study page renders complete sound tiles and Chinese foundations', async () => {
   const home = await readView('Home')
-  const study = await readView('Study')
+  const study = await readComponent('StudyLessonShell')
 
   assert.match(home, /5 个主要元音字母/)
   assert.match(home, /21 个辅音字母/)
@@ -170,13 +206,14 @@ test('study page renders complete sound tiles and Chinese foundations', async ()
 
 test('child lesson uses sound boxes, short stages, and a decodable story', async () => {
   const study = await readView('Study')
-  const [soundBoxes, storyReader] = await Promise.all([
+  const [lesson, soundBoxes, storyReader] = await Promise.all([
+    readComponent('StudyLessonShell'),
     readFile(new URL('../src/components/SoundBoxBuilder.vue', import.meta.url), 'utf8'),
     readFile(new URL('../src/components/StoryReader.vue', import.meta.url), 'utf8'),
   ])
 
-  assert.match(study, /SoundBoxBuilder/)
-  assert.match(study, /StoryReader/)
+  assert.match(lesson, /SoundBoxBuilder/)
+  assert.match(lesson, /StoryReader/)
   assert.match(study, /今天的 8 分钟任务/)
   assert.match(soundBoxes, /draggable="true"/)
   assert.match(soundBoxes, /点一下也能放进音素格/)
@@ -201,7 +238,14 @@ test('dashboard leads with a child mission and keeps an actionable parent report
 })
 
 test('rule library teaches through six cumulative phases and truthful sound playback', async () => {
-  const source = await readView('Rules')
+  const [rules, analyzer, ruleCard, familyExplorer, familyExamples] = await Promise.all([
+    readView('Rules'),
+    readComponent('WordAnalysisPanel'),
+    readComponent('PhonicsRuleCard'),
+    readComponent('PhonicsFamilyExplorer'),
+    readComponent('PhonicsFamilyExamples'),
+  ])
+  const source = [rules, analyzer, ruleCard, familyExplorer, familyExamples].join('\n')
 
   assert.match(source, /起步拼读/)
   assert.match(source, /短元音扩展/)
@@ -218,29 +262,32 @@ test('rule library teaches through six cumulative phases and truthful sound play
   assert.match(source, /analysis\.word_ipa/)
   assert.match(source, /isWholeWordQuery/)
   assert.match(source, /setTimeout[\s\S]*300/)
-  assert.match(source, /v-else-if="!query\.trim\(\) && browseMode === 'spelling'"/)
-  assert.match(source, /v-else-if="!query\.trim\(\)" class="family-section"/)
+  assert.match(source, /:mode="familyBrowseMode"/)
+  assert.match(source, /v-if="mode === 'spelling'" class="family-grid"/)
+  assert.match(source, /v-else class="family-grid"/)
   assert.doesNotMatch(source, /v-if="preferences\.showIpa"/)
   assert.match(source, /代表词/)
   assert.match(source, /开麦跟读代表词/)
   assert.match(source, /PronunciationPractice/)
   assert.match(source, /rule\.words\[0\]\.word_ipa/)
-  assert.match(source, /v-if="rule\.sound_audio_urls\.length"/)
-  assert.match(source, /v-else-if="rule\.words\[0\]"/)
+  assert.match(source, /v-if="props\.rule\.sound_audio_urls\.length"/)
+  assert.match(source, /v-else-if="props\.rule\.words\[0\]"/)
   assert.doesNotMatch(source, /\.wav/)
 })
 
 test('study and rule lookup share an accessible semantic word color system', async () => {
-  const [study, rules, component] = await Promise.all([
-    readView('Study'),
+  const [study, rules, analyzer, component] = await Promise.all([
+    readComponent('StudyLessonShell'),
     readView('Rules'),
+    readComponent('WordAnalysisPanel'),
     readFile(new URL('../src/components/ColorCodedWord.vue', import.meta.url), 'utf8'),
   ])
 
   assert.match(study, /ColorCodedWord/)
   assert.match(study, /show-legend="teachingRevealed"/)
-  assert.match(rules, /buildAnalysisWordSegments/)
-  assert.match(rules, /match\.role_label/)
+  assert.match(rules, /WordAnalysisPanel/)
+  assert.match(analyzer, /buildAnalysisWordSegments/)
+  assert.match(analyzer, /match\.role_label/)
   assert.match(component, /aria-label="description"/)
   assert.match(component, /相同数字表示同一个分离元音组合/)
   assert.match(component, /border-bottom-style: double/)

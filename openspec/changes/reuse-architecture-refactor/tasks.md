@@ -1,0 +1,124 @@
+# Tasks
+
+- [x] Record clean-tree, test, build, lint, bundle-size, and analysis-output baselines.
+- [x] Add typed shared API-error utility and focused tests.
+- [x] Extract and compatibility re-export shared phonics domain contracts.
+- [x] Reuse the shared word-chain contract in the interactive builder.
+- [x] Replace repeated unsafe API-error handling in active stores and views.
+- [x] Reuse one responsive authentication shell across all account entry routes.
+- [x] Add `PhonicsWordAnalyzer` with direct boundary tests.
+- [x] Delegate `PhonicsService` word analysis and compatibility helpers.
+- [x] Add `PhonicsProgressReader` with populated evidence/path parity tests.
+- [x] Make touched active code pass static analysis without behavior changes.
+- [x] Run complete regression, production build, bundle comparison, timing comparison, and responsive UI checks.
+- [x] Review dependency direction and final diff for accidental behavior/config changes.
+- [x] Extract the complete single-word teaching panel from the rule-library route.
+- [x] Extract one reusable phonics rule card without changing sound or microphone behavior.
+- [x] Add a source-level architecture contract for the route/component boundary.
+- [x] Compare desktop/mobile layout, search analysis, and detail expansion before and after extraction.
+- [x] Re-run frontend regression, static checks, production build, and bundle-size comparison.
+- [x] Record focused authentication/admin/settings tests, OpenAPI hash, and token-validation timing.
+- [x] Extract reusable password, JWT, session, and audit responsibilities.
+- [x] Preserve every `UserService` entry point through an explicit compatibility facade.
+- [x] Add direct authentication-runtime and dependency-boundary tests.
+- [x] Re-run backend regression and compare OpenAPI, performance, schema, and diff evidence.
+- [x] Extract shared user identity and exclusion-aware uniqueness queries.
+- [x] Extract password-recovery request and one-time reset lifecycle.
+- [x] Extract administrator mutation, reset, and transactional deletion workflows.
+- [x] Add direct repository, recovery-state, administrator-reuse, and rollback tests.
+- [x] Re-run complete backend/API/schema/performance and dependency-boundary validation.
+- [x] Record foundation and formal study-flow desktop/mobile baselines.
+- [x] Extract keyed foundation-sound, active-lesson, and completion-summary components.
+- [x] Keep the study route responsible only for loading, session progression, and persistence.
+- [x] Add and update source-level contracts for the study route/component boundary.
+- [x] Re-run responsive study-flow comparison, frontend regression, static checks, build, and bundle review.
+- [x] Record focused foundation-state and sound-role baselines.
+- [x] Extract the cumulative foundation introduction read/write service behind the public facade.
+- [x] Add direct facade-parity, evidence-isolation, and dependency-boundary tests.
+- [x] Re-run focused and complete backend regression plus API/schema/diff validation.
+- [x] Record progress/evidence/review/activity behavior and answer commit-count baselines.
+- [x] Extract `PhonicsProgressWriter` and the shared compact word-id parser.
+- [x] Replace three unused private write implementations with one per-submission writer.
+- [x] Add direct guided-work, commit-boundary, and dependency-direction tests.
+- [x] Re-run focused and complete backend regression plus API/schema/performance review.
+- [x] Extract one typed async action runner reused by authentication and learning stores.
+- [x] Preserve action return shapes and silent current-user loading behavior.
+- [x] Add direct concurrent loading, stale-error, and untracked-action tests.
+- [x] Run only affected frontend tests, lint, type checking, and diff validation.
+- [x] Record focused administrator API/service and account-page build baselines.
+- [x] Move administrator paging, recovery queries, and status/role writes behind the account facade.
+- [x] Make every service-level account disable retain the established session-revocation policy and commit order.
+- [x] Reuse one keyed `TemporaryPasswordForm` across both administrator reset entry points.
+- [x] Add service behavior, commit, dependency-direction, and component-reuse contracts.
+- [x] Re-run full frontend/backend regression, OpenAPI/build/bundle checks, and real-browser form validation.
+- [x] Record family-mode tests, production bundle, semantic DOM, geometry, and screenshots.
+- [x] Extract `PhonicsFamilyExplorer` without moving store or grouping state.
+- [x] Reuse `PhonicsFamilyExamples` across spelling-to-sound and sound-to-spelling cards.
+- [x] Move family-only responsive/card styling out of the route.
+- [x] Add route/explorer/example-list dependency-boundary tests.
+- [x] Re-run frontend regression, lint, build, bundle, and browser parity validation.
+- [x] Record seed cache/force commits, complete projections, query counts, and timings.
+- [x] Extract `PhonicsCurriculumCatalog` and reuse it from startup and the facade.
+- [x] Batch-load rule words to remove curriculum and empty-search N+1 queries.
+- [x] Remove the unused in-memory session global and redundant progress seeding call.
+- [x] Add catalog parity, transaction, query-ceiling, and dependency-boundary tests.
+- [x] Re-run focused and complete backend regression plus API/schema/performance review.
+- [x] Record guided retry, delayed transfer check, independent evidence, and commit baselines.
+- [x] Extract on-demand `PhonicsSessionEvaluator` repair and summary policies.
+- [x] Preserve facade-owned scoring, item insertion, persistence, and transaction order.
+- [x] Add real repair/completion parity and dependency-boundary tests.
+- [x] Re-run focused and complete backend regression plus API/schema/performance review.
+- [x] Record dashboard, progress, pronunciation, SQL-query-count, and timing baselines.
+- [x] Extract side-effect-free `PhonicsDashboardProjector` read models.
+- [x] Delegate public read entry points and remove five facade-only helpers.
+- [x] Add exact projection parity, no-commit, and dependency-boundary tests.
+- [x] Re-run focused and complete backend regression plus API/schema/performance review.
+- [x] Record lesson item, sound-map, choice, story, correction, and repair baselines.
+- [x] Extract the on-demand `PhonicsLessonBuilder` using the existing analyzer.
+- [x] Route start, submit, restore, and repair projection through the Builder.
+- [x] Add direct facade/item/feedback parity and dependency-boundary tests.
+- [x] Re-run focused and complete backend regression plus API/schema/performance review.
+- [x] Record diagnostic, teacher, adaptive, review, and starter-bank selection baselines.
+- [x] Extract the on-demand `PhonicsWordSelector` behind the session facade.
+- [x] Preserve exact selection order and the focused ordering compatibility entry point.
+- [x] Add direct public-session parity and dependency-boundary tests.
+- [x] Re-run focused and complete backend regression plus API/schema/performance review.
+- [x] Extract one study-session state machine for all six Pinia session fields.
+- [x] Reject late answer transitions whose session ID no longer matches.
+- [x] Keep new/recovered session progress required and preserve completion summaries on null recovery.
+- [x] Add direct transition, stale-response, completion, and null-recovery tests.
+- [x] Run only affected learning-flow tests, focused lint, type checking, and diff validation.
+- [x] Batch lesson choice rules and only the example-word union needed by one session.
+- [x] Batch story-token analysis plus diagnostic/starter rule-word traversal.
+- [x] Upgrade all legacy decoding items without per-item database reads.
+- [x] Prove teacher-session reference reads stay bounded as decoding items increase.
+- [x] Reuse one rule-evidence snapshot across learning-path phase and teacher-plan projection.
+- [x] Prove learning-path reads use one rule, one skill, and one certification query.
+- [x] Extract independent-check messaging and repair-list transitions into the session evaluator.
+- [x] Keep evidence writes, session advancement, responses, and commits in the public facade.
+- [x] Reuse one complete-attempt writer while preserving the existing four answer commits.
+- [x] Extract standards-compliant Base64URL JWT expiry inspection from the API interceptor.
+- [x] Cover healthy, threshold, expired, malformed, missing-exp, UTF-8, and URL-safe payloads.
+- [x] Unify temporary pronunciation-audio URL release and block post-unmount recreation.
+- [x] Cancel stale read-aloud voice selection before duplicate playback or component teardown.
+- [x] Isolate phoneme-playlist callbacks so canceled audio cannot interrupt a newer playback.
+- [x] Commit rule search and word analysis atomically so partial failures cannot mix terms.
+- [x] Centralize auth-identity generations and reject post-logout asynchronous user writes.
+- [x] Reuse a generation guard so stale token refreshes cannot restore or cross sessions.
+- [x] Reuse the same generation guard across speech and human-recording playback lifecycles.
+- [x] Extract a visibility-aware single-flight PWA update monitor from the application layout.
+- [x] Reject stale administrator account and recovery-list responses with shared generations.
+- [x] Track administrator writes by account so concurrent operations cannot clear each other.
+- [x] Reuse a non-throwing JSON storage boundary for authentication cache and preferences.
+- [x] Extract the complete phonics session-start command from the public facade.
+- [x] Unify pronunciation validation, writes, and summaries behind one focused service.
+- [x] Combine pronunciation counts so every summary uses two bounded SQL reads.
+- [x] Reject stale study-session start and restore responses through the shared state machine.
+- [x] Reuse a monotonic pronunciation-summary merge so delayed reads cannot roll progress back.
+- [x] Generalize monotonic projection merging across pronunciation and foundation progress.
+- [x] Remove the unused legacy progress request from the learning-path page.
+- [x] Centralize per-database schema readiness and remove repeated DDL checks from startup, seeding, and session restoration.
+- [x] Extract the complete answer-submission command while preserving scoring, repair insertion, responses, and all four commits.
+- [x] Extract active-session recovery and legacy-item upgrades from the public phonics facade.
+- [x] Remove test-only private facade proxies and validate the focused analyzer, builder, and selector directly.
+- [x] Reuse one session repository for active scoping, replacement, and JSON persistence across start, submit, and recovery.

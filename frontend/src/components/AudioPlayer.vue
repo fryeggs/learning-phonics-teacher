@@ -17,6 +17,7 @@
 import { computed, ref, onUnmounted } from 'vue'
 import { VideoPause, VideoPlay } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { createGenerationGuard } from '@/utils/generationGuard'
 import { loadTeachingVoice } from '@/utils/voiceSelection.mjs'
 import { usePreferencesStore } from '@/stores/preferences'
 
@@ -43,8 +44,11 @@ const isLoading = ref(false)
 const preferences = usePreferencesStore()
 const effectiveRate = computed(() => props.rate ?? preferences.speechRate)
 let utterance: SpeechSynthesisUtterance | null = null
+const playbackGeneration = createGenerationGuard()
+let disposed = false
 
 const stop = () => {
+  playbackGeneration.advance()
   if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel()
   }
@@ -55,7 +59,7 @@ const stop = () => {
 
 const speak = async () => {
   if (props.disabled) return
-  if (isPlaying.value) {
+  if (isPlaying.value || isLoading.value) {
     stop()
     return
   }
@@ -70,7 +74,9 @@ const speak = async () => {
 
   stop()
   isLoading.value = true
+  const request = playbackGeneration.capture()
   const selectedVoice = await loadTeachingVoice(window.speechSynthesis, props.voice)
+  if (disposed || !playbackGeneration.isCurrent(request)) return
   if (!selectedVoice) {
     stop()
     ElMessage.error({ message: '没有找到清晰的英语教师音色，请在系统语音设置中添加英文声音', duration: 2400 })
@@ -103,7 +109,10 @@ const speak = async () => {
   window.speechSynthesis.speak(spokenUtterance)
 }
 
-onUnmounted(stop)
+onUnmounted(() => {
+  disposed = true
+  stop()
+})
 </script>
 
 <style scoped>

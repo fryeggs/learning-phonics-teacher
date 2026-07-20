@@ -6,6 +6,16 @@ import { defineConfig, loadEnv, type Plugin, type PluginOption } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
+interface LocalApiPayload {
+  status: number
+  headers: Record<string, unknown>
+  body: string
+}
+
+interface LocalApiResponse extends LocalApiPayload {
+  id: string
+}
+
 const localApiPlugin = (): Plugin => ({
   name: 'local-fastapi-worker',
   configureServer(server) {
@@ -15,11 +25,11 @@ const localApiPlugin = (): Plugin => ({
       cwd: backendDir,
       stdio: ['pipe', 'pipe', 'inherit'],
     })
-    const pending = new Map<string, (response: any) => void>()
+    const pending = new Map<string, (response: LocalApiPayload) => void>()
     let sequence = 0
 
     createInterface({ input: worker.stdout }).on('line', (line) => {
-      const response = JSON.parse(line)
+      const response = JSON.parse(line) as LocalApiResponse
       pending.get(response.id)?.(response)
       pending.delete(response.id)
     })
@@ -42,7 +52,7 @@ const localApiPlugin = (): Plugin => ({
       request.on('data', (chunk) => chunks.push(Buffer.from(chunk)))
       request.on('end', async () => {
         const id = String(++sequence)
-        const workerResponse = await new Promise<any>((resolve) => {
+        const workerResponse = await new Promise<LocalApiPayload>((resolve) => {
           pending.set(id, resolve)
           worker.stdin.write(JSON.stringify({
             id,

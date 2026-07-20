@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
+import { readStorageJson, writeStorageJson } from '@/utils/browserStorage'
 
 const STORAGE_KEY = 'phonics-teacher-preferences-v1'
 
@@ -14,11 +15,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 const loadSaved = (): SavedPreferences => {
   if (typeof window === 'undefined') return {}
-  try {
-    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}')
-  } catch {
-    return {}
-  }
+  return readStorageJson<SavedPreferences>(window.localStorage, STORAGE_KEY) ?? {}
 }
 
 export const usePreferencesStore = defineStore('preferences', () => {
@@ -29,11 +26,11 @@ export const usePreferencesStore = defineStore('preferences', () => {
 
   watch([speechRate, dailyGoal, showIpa], () => {
     if (typeof window === 'undefined') return
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    writeStorageJson(window.localStorage, STORAGE_KEY, {
       speechRate: speechRate.value,
       dailyGoal: dailyGoal.value,
       showIpa: showIpa.value,
-    }))
+    })
   }, { deep: true })
 
   const update = (next: SavedPreferences) => {

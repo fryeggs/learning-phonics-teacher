@@ -43,15 +43,21 @@ test('service worker caches the shell and audio but keeps APIs network only', as
 })
 
 test('open tabs can detect and offer a newly deployed build', async () => {
-  const [layout, dockerfile, nginx, serverNginx] = await Promise.all([
+  const [layout, monitor, dockerfile, nginx, serverNginx] = await Promise.all([
     read('src/components/AppLayout.vue'),
+    read('src/composables/useAppUpdateMonitor.ts'),
     read('Dockerfile'),
     read('nginx.conf'),
     read('nginx.server.conf'),
   ])
 
+  assert.match(layout, /useAppUpdateMonitor/)
   assert.match(layout, /VITE_APP_BUILD_ID/)
-  assert.match(layout, /version\.json/)
+  assert.match(monitor, /version\.json/)
+  assert.match(monitor, /document\.visibilityState !== 'visible'/)
+  assert.match(monitor, /\|\| activeController/)
+  assert.match(monitor, /signal: controller\.signal/)
+  assert.match(monitor, /activeController\?\.abort\(\)/)
   assert.match(layout, /刷新到新版本/)
   assert.match(dockerfile, /VITE_APP_BUILD_ID/)
   assert.match(nginx, /location = \/version\.json/)

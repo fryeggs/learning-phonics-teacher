@@ -47,10 +47,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowDown, Checked, Collection, DataLine, House, Reading, User, UserFilled } from '@element-plus/icons-vue'
+import { useAppUpdateMonitor } from '@/composables/useAppUpdateMonitor'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -59,35 +60,9 @@ const authStore = useAuthStore()
 const isSecureContext = window.isSecureContext
 const secureAppUrl = String(import.meta.env.VITE_SECURE_APP_URL || '')
 const securePageUrl = computed(() => secureAppUrl ? new URL(route.fullPath, secureAppUrl).toString() : '')
-const currentBuildId = String(import.meta.env.VITE_APP_BUILD_ID || '')
-const updateAvailable = ref(false)
-let updateTimer: number | null = null
-
-const checkForUpdate = async () => {
-  if (!currentBuildId || updateAvailable.value) return
-  try {
-    const response = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
-    if (!response.ok) return
-    const latest = await response.json()
-    updateAvailable.value = Boolean(latest.buildId && latest.buildId !== currentBuildId)
-  } catch {
-    // Offline learning should continue without an update interruption.
-  }
-}
-
-const reloadApp = () => window.location.reload()
-const checkWhenVisible = () => { if (document.visibilityState === 'visible') void checkForUpdate() }
-
-onMounted(() => {
-  void checkForUpdate()
-  updateTimer = window.setInterval(checkForUpdate, 60000)
-  document.addEventListener('visibilitychange', checkWhenVisible)
-})
-
-onUnmounted(() => {
-  if (updateTimer !== null) window.clearInterval(updateTimer)
-  document.removeEventListener('visibilitychange', checkWhenVisible)
-})
+const { updateAvailable, reloadApp } = useAppUpdateMonitor(
+  String(import.meta.env.VITE_APP_BUILD_ID || ''),
+)
 
 const navItems = computed(() => {
   const items = [

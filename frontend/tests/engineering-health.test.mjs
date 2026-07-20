@@ -23,13 +23,21 @@ test('Vue DevTools is enabled only for development builds', async () => {
 })
 
 test('token refresh uses an interceptor-free client and retries once', async () => {
-  const api = await source('../src/services/api.ts')
+  const [api, tokenExpiry] = await Promise.all([
+    source('../src/services/api.ts'),
+    source('../src/utils/tokenExpiry.mjs'),
+  ])
 
   assert.match(api, /const refreshApi = axios\.create/)
   assert.match(api, /refreshApi\.post\('\/auth\/refresh'/)
   assert.match(api, /error\.config\._retry/)
   assert.match(api, /!error\.config\?\._retry/)
   assert.match(api, /!error\.config\?\.url\?\.includes\('\/auth\/refresh'\)/)
+  assert.match(api, /import \{ isTokenExpiringSoon \} from '@\/utils\/tokenExpiry\.mjs'/)
+  assert.doesNotMatch(api, /atob\(/)
+  assert.match(tokenExpiry, /replace\(\/-\/g, '\+'\)/)
+  assert.match(tokenExpiry, /replace\(\/_\/g, '\/'\)/)
+  assert.match(tokenExpiry, /padEnd\(/)
 })
 
 test('frontend API surface contains no unused Hanzi clients', async () => {
@@ -50,14 +58,22 @@ test('router exposes no legacy recycle bin or achievement pages', async () => {
 })
 
 test('parallel learning requests keep loading visible and stale searches cannot overwrite new results', async () => {
-  const store = await source('../src/stores/learning.ts')
-  const rules = await source('../src/views/Rules.vue')
+  const [runner, learningStore, authStore, rules] = await Promise.all([
+    source('../src/utils/asyncAction.ts'),
+    source('../src/stores/learning.ts'),
+    source('../src/stores/auth.ts'),
+    source('../src/views/Rules.vue'),
+  ])
 
-  assert.match(store, /activeRequests \+= 1/)
-  assert.match(store, /activeRequests > 0/)
-  assert.match(store, /searchRequestSequence/)
-  assert.match(store, /analysisRequestSequence/)
-  assert.match(store, /request === searchRequestSequence/)
-  assert.match(store, /request === analysisRequestSequence/)
+  assert.match(runner, /activeTrackedRequests \+= 1/)
+  assert.match(runner, /activeTrackedRequests > 0/)
+  assert.match(runner, /request === latestRequest/)
+  assert.match(learningStore, /createAsyncActionRunner\(isLoading, error\)/)
+  assert.match(authStore, /createAsyncActionRunner\(isLoading, error\)/)
+  assert.doesNotMatch(authStore, /isLoading\.value = true/)
+  assert.match(learningStore, /searchRequestSequence/)
+  assert.match(learningStore, /analysisRequestSequence/)
+  assert.match(learningStore, /request === searchRequestSequence/)
+  assert.match(learningStore, /request === analysisRequestSequence/)
   assert.match(rules, /clearSearchState/)
 })

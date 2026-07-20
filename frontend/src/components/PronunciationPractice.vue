@@ -107,6 +107,20 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ assessed: [result: PronunciationAssessment] }>()
 
+interface SpeechRecognitionAlternativeLike {
+  transcript?: string
+}
+
+type SpeechRecognitionResultLike = ArrayLike<SpeechRecognitionAlternativeLike>
+
+interface SpeechRecognitionResultEventLike {
+  results: ArrayLike<SpeechRecognitionResultLike>
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string
+}
+
 interface SpeechRecognitionInstance {
   lang: string
   continuous: boolean
@@ -118,8 +132,8 @@ interface SpeechRecognitionInstance {
   onstart: (() => void) | null
   onaudiostart: (() => void) | null
   onspeechstart: (() => void) | null
-  onresult: ((event: any) => void) | null
-  onerror: ((event: any) => void) | null
+  onresult: ((event: SpeechRecognitionResultEventLike) => void) | null
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null
   onend: (() => void) | null
 }
 
@@ -164,6 +178,12 @@ let disposed = false
 
 const markReferenceHeard = () => { referenceHeard.value = true }
 
+const releaseRecordedAudio = () => {
+  if (!recordedAudioUrl.value) return
+  URL.revokeObjectURL(recordedAudioUrl.value)
+  recordedAudioUrl.value = ''
+}
+
 const clearTimer = () => {
   if (captureTimer !== null) window.clearTimeout(captureTimer)
   captureTimer = null
@@ -193,10 +213,11 @@ const prepareRecorder = () => {
     if (event.data.size) recordedChunks.push(event.data)
   }
   recorder.onstop = () => {
-    if (recordedAudioUrl.value) URL.revokeObjectURL(recordedAudioUrl.value)
-    if (recordedChunks.length) {
+    releaseRecordedAudio()
+    if (!disposed && recordedChunks.length) {
       recordedAudioUrl.value = URL.createObjectURL(new Blob(recordedChunks, { type: mimeType }))
     }
+    recordedChunks = []
     if (mediaRecorder === recorder) mediaRecorder = null
     stopTracks(stream)
     isFinalizing.value = false
@@ -248,7 +269,7 @@ const startRecognition = (Recognition: SpeechRecognitionConstructor) => {
   recognition.onspeechstart = () => { micStage.value = 'speech' }
   recognition.onresult = event => {
     receivedResult = true
-    const alternatives = Array.from(event.results[0] || []).map((item: any) => item.transcript || '')
+    const alternatives = Array.from(event.results[0] || []).map(item => item.transcript || '')
     const result = assessPronunciation(props.word, alternatives)
     assessment.value = result
     consecutiveCorrect.value = result.isCorrect ? consecutiveCorrect.value + 1 : 0
@@ -291,8 +312,11 @@ const startListening = async () => {
       finishRecordingOnly,
       captureDurationMs(props.word, false),
     )
-  } catch (error: any) {
-    const code = error?.code || (error?.name === 'NotAllowedError' ? 'not-allowed' : error?.name || '')
+  } catch (error: unknown) {
+    const details = typeof error === 'object' && error !== null
+      ? error as { code?: string; name?: string }
+      : {}
+    const code = details.code || (details.name === 'NotAllowedError' ? 'not-allowed' : details.name || '')
     errorMessage.value = microphoneErrorMessage(code)
     micStage.value = 'idle'
     stopRecorder()
@@ -306,7 +330,7 @@ onUnmounted(() => {
   clearTimer()
   recognition?.abort()
   stopRecorder()
-  if (recordedAudioUrl.value) URL.revokeObjectURL(recordedAudioUrl.value)
+  releaseRecordedAudio()
 })
 </script>
 

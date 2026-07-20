@@ -99,6 +99,8 @@ def test_phonics_analyze_endpoint():
     body = response.json()
     assert body["word"] == "bright"
     assert any(match["grapheme"] == "igh" for match in body["matches"])
+    assert body["word_ipa"] == "/bɹaɪt/"
+    assert body["pronunciation_hint"] == "布赖特"
 
 
 def test_phonics_learning_path_endpoint():

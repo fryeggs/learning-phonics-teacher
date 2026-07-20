@@ -5,7 +5,11 @@
 """
 
 import os
+from threading import Lock
+from weakref import WeakSet
+
 from sqlalchemy import create_engine
+from sqlalchemy.engine import Connection
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 # 获取数据库文件路径
@@ -34,6 +38,21 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 # 所有数据模型都继承自这个基类
 Base = declarative_base()
 
+_READY_SCHEMA_BINDS = WeakSet()
+_SCHEMA_READINESS_LOCK = Lock()
+
+
+def ensure_tables(bind=engine) -> None:
+    """Create additive tables at most once for each database engine."""
+
+    owner = bind.engine if isinstance(bind, Connection) else bind
+    with _SCHEMA_READINESS_LOCK:
+        if owner in _READY_SCHEMA_BINDS:
+            return
+        Base.metadata.create_all(bind=bind)
+        _READY_SCHEMA_BINDS.add(owner)
+
+
 def get_db():
     """
     获取数据库会话
@@ -46,18 +65,22 @@ def get_db():
     finally:
         db.close()  # 确保会话关闭
 
+
 def create_tables():
     """
     创建所有数据表
     在应用启动时调用，根据模型定义创建数据库表
     """
-    Base.metadata.create_all(bind=engine)
+    ensure_tables(engine)
     print("✅ 数据库表创建完成")
+
 
 def drop_tables():
     """
     删除所有数据表
     用于重置数据库（谨慎使用）
     """
-    Base.metadata.drop_all(bind=engine)
+    with _SCHEMA_READINESS_LOCK:
+        Base.metadata.drop_all(bind=engine)
+        _READY_SCHEMA_BINDS.discard(engine)
     print("🗑️ 数据库表已删除")

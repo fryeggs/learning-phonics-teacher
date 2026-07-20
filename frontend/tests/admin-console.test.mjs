@@ -43,6 +43,16 @@ test('administrator console is role guarded and exposes account actions', async 
   assert.match(admin, /await loadUsers\(\)/)
   assert.match(admin, /停用账号/)
   assert.match(admin, /管理员权限/)
+  assert.equal(admin.match(/createGenerationGuard\(\)/g)?.length, 2)
+  assert.match(admin, /if \(!accountListGeneration\.isCurrent\(request\)\) return/)
+  assert.match(admin, /if \(accountListGeneration\.isCurrent\(request\)\) loading\.value = false/)
+  assert.match(admin, /if \(resetListGeneration\.isCurrent\(request\)\) resetRequests\.value = response\.data/)
+  assert.match(admin, /onUnmounted\(\(\) => \{[\s\S]*accountListGeneration\.advance\(\)[\s\S]*resetListGeneration\.advance\(\)/)
+  assert.doesNotMatch(admin, /savingId\.value/)
+  assert.match(admin, /const savingIds = ref<ReadonlySet<number>>/)
+  assert.match(admin, /if \(!startSaving\(accountId\)\) return/)
+  assert.match(admin, /remaining\.delete\(accountId\)/)
+  assert.match(admin, /finally \{\s*finishSaving\(accountId\)/s)
 })
 
 test('development server can call FastAPI without a second listening port', async () => {

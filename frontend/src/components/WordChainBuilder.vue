@@ -64,18 +64,8 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import type { WordChain } from '@/types/phonics'
 import { scrambleTileIds } from '@/utils/soundTiles.mjs'
-
-interface WordChain {
-  from_word: string
-  from_grapheme_segments: string[]
-  from_phoneme_segments: string[]
-  changed_index: number
-  before_grapheme: string
-  before_phoneme: string
-  after_grapheme: string
-  after_phoneme: string
-}
 
 const props = defineProps<{
   targetWord: string
