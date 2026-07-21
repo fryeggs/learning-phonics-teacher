@@ -1,11 +1,11 @@
 from datetime import timedelta
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from backend.app.models.auth import AuthAuditEvent, AuthSession
-from backend.app.models.database import Base
+from backend.app.models.auth import AuthAuditEvent, AuthSession, PasswordResetRequest
+from backend.app.models.database import Base, ensure_tables
 from backend.app.models.user import User
 from backend.app.services.auth_runtime import (
     AuthSessionService,
@@ -132,3 +132,40 @@ def test_pending_revocation_and_audit_helpers_do_not_commit_outer_transaction():
         assert db.query(AuthAuditEvent).filter_by(event_type="password_changed").count() == 0
     finally:
         db.close()
+
+
+def test_schema_readiness_adds_auth_tables_to_existing_database(tmp_path):
+    """Regression check for upgraded deployments using an old SQLite file."""
+
+    db_path = tmp_path / "legacy-learning.db"
+    engine = create_engine(
+        f"sqlite:///{db_path}",
+        connect_args={"check_same_thread": False},
+    )
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                CREATE TABLE users (
+                    id INTEGER NOT NULL PRIMARY KEY,
+                    username VARCHAR(50) NOT NULL,
+                    email VARCHAR(100) NOT NULL,
+                    password_hash VARCHAR(255) NOT NULL
+                )
+                """
+            )
+        )
+
+    ensure_tables(engine)
+
+    with engine.connect() as connection:
+        tables = {
+            row[0]
+            for row in connection.execute(
+                text("SELECT name FROM sqlite_master WHERE type='table'")
+            )
+        }
+
+    assert AuthSession.__tablename__ in tables
+    assert PasswordResetRequest.__tablename__ in tables
+    assert AuthAuditEvent.__tablename__ in tables

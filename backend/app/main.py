@@ -13,7 +13,7 @@ from .routes.auth import router as auth_router
 from .routes.phonics import router as phonics_router
 from .routes.users import router as users_router
 from .models.database import SessionLocal, engine, ensure_tables
-from .models import auth as auth_models  # noqa: F401 - registers auth tables
+from . import models as registered_models  # noqa: F401 - registers all ORM tables
 from .services.phonics_curriculum import PhonicsCurriculumCatalog
 
 

@@ -247,7 +247,6 @@ type RefreshOutcome =
 let activeRefresh: Promise<RefreshOutcome> | null = null
 
 const refreshTokenIfNeeded = async (): Promise<RefreshOutcome> => {
-  if (!accessToken) return { status: 'superseded' }
   if (activeRefresh) return activeRefresh
   const generation = credentialGeneration.capture()
   activeRefresh = (async (): Promise<RefreshOutcome> => {

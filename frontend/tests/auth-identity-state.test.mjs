@@ -53,7 +53,7 @@ test('API credential refresh reuses generations and rejects superseded results',
 
   assert.match(api, /createGenerationGuard\(\)/)
   assert.match(api, /const clearLocalCredentials/)
-  assert.match(api, /if \(!accessToken\) return \{ status: 'superseded' \}/)
+  assert.doesNotMatch(api, /if \(!accessToken\) return \{ status: 'superseded' \}/)
   assert.match(api, /if \(!credentialGeneration\.isCurrent\(generation\)\) return \{ status: 'superseded' \}/)
   assert.match(api, /establishLocalCredentials\(access_token, user\)/)
   assert.match(api, /refresh\.status === 'superseded'/)
