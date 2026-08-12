@@ -1,26 +1,17 @@
 services:
-  frontend:
+  app:
+    image: learning-app:latest
     build:
-      context: ./frontend
+      context: .
       dockerfile: Dockerfile
       args:
         VITE_SECURE_APP_URL: "${SECURE_APP_URL:-}"
     ports:
-      - "127.0.0.1:${APP_PORT:-8088}:8080"
-    depends_on:
-      backend:
-        condition: service_healthy
-    restart: unless-stopped
-    init: true
-    networks:
-      - phonics-network
-
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+      - "127.0.0.1:${APP_PORT:-8088}:8088"
     environment:
       ENVIRONMENT: production
+      SERVE_FRONTEND: "true"
+      FRONTEND_DIST_DIR: /app/frontend_dist
       SECRET_KEY: "${SECRET_KEY:?Set SECRET_KEY to at least 32 random characters}"
       PUBLIC_APP_URL: "${PUBLIC_APP_URL:-}"
       AUTH_COOKIE_SECURE: "${AUTH_COOKIE_SECURE:-false}"
@@ -39,15 +30,9 @@ services:
       - ./backups:/app/backups
     restart: unless-stopped
     init: true
-    networks:
-      - phonics-network
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=5)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8088/ready', timeout=5)"]
       interval: 30s
       timeout: 5s
       start_period: 10s
       retries: 3
-
-networks:
-  phonics-network:
-    driver: bridge

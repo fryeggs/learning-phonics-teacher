@@ -132,7 +132,7 @@ The login page includes a complete `forgot password -> one-time link -> new pass
 When SMTP is not configured, a recovery request appears in the administrator account console. An administrator can set a temporary password for the learner and communicate it through a trusted channel. This makes recovery usable on a private installation before mail delivery is enabled. The only administrator can use the server terminal break-glass command; the new password is read with hidden input and never appears in shell history:
 
 ```bash
-docker compose -f docker-compose.server.yml exec backend \
+docker compose -f docker-compose.server.yml exec app \
   python scripts/reset_admin_password.py --username admin
 ```
 
@@ -157,7 +157,7 @@ Access JWTs expire after 15 minutes. Refresh tokens last at most seven days, rot
 
 ## Docker Production Deployment
 
-The generic production Compose topology exposes only the frontend on loopback at port `8088` and keeps FastAPI in a private Docker network. The audited server is an explicit exception because its Docker bridge resolves service names but cannot pass container traffic: `docker-compose.server.yml` uses host networking only for the two Learning containers, with FastAPI bound to `127.0.0.1:18089` and Nginx bound to `127.0.0.1:8088`. It does not alter Docker daemon, proxy, Tailscale, DNS, firewall, or unrelated container settings.
+Production uses one `learning-app-1` container. A multi-stage Docker build compiles Vue and copies the resulting PWA into the Python image; one Uvicorn process serves the frontend, audio, API, and readiness endpoint on loopback port `8088`. PostgreSQL remains in the existing shared database container. The audited server Compose uses host networking only because its Docker bridge cannot pass container traffic; it does not alter Docker daemon, proxy, Tailscale, DNS, firewall, or unrelated containers.
 
 On the target server, keep the complete deployment under `/media/qingshan/D/1panel/apps/learning`. Run every Compose and backup command from that directory so the relative persistent paths remain on the requested storage location.
 
@@ -180,7 +180,7 @@ docker compose -f docker-compose.server.yml build
 docker compose -f docker-compose.server.yml up -d
 docker compose -f docker-compose.server.yml ps
 curl -fsS http://127.0.0.1:8088/health
-curl -fsS http://127.0.0.1:18089/ready
+curl -fsS http://127.0.0.1:8088/ready
 curl -fsS http://127.0.0.1:8088/api/phonics/curriculum
 ```
 
@@ -191,10 +191,10 @@ Persistent host paths are:
 - Media: `/media/qingshan/D/1panel/apps/learning/backend/media`
 - Verified SQLite backups: `/media/qingshan/D/1panel/apps/learning/backups`
 
-Before an SQLite deployment upgrade, create a backup from the running backend container:
+Before an SQLite deployment upgrade, create a backup from the running application container:
 
 ```bash
-docker compose -f docker-compose.server.yml exec backend python scripts/database_backup.py backup \
+docker compose -f docker-compose.server.yml exec app python scripts/database_backup.py backup \
   --database app/database/hanzi_learning.db \
   --backup-dir backups
 ```

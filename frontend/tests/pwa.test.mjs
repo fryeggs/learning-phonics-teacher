@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
+const readProject = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 
 test('manifest exposes a Chinese standalone learning app with install icons', async () => {
   const manifest = JSON.parse(await read('public/manifest.webmanifest'))
@@ -43,17 +44,16 @@ test('service worker caches the shell and audio but keeps APIs network only', as
 })
 
 test('open tabs can detect and offer a newly deployed build', async () => {
-  const [layout, dockerfile, nginx, serverNginx] = await Promise.all([
+  const [layout, dockerfile, backend] = await Promise.all([
     read('src/components/AppLayout.vue'),
-    read('Dockerfile'),
-    read('nginx.conf'),
-    read('nginx.server.conf'),
+    readProject('Dockerfile'),
+    readProject('backend/app/main.py'),
   ])
 
   assert.match(layout, /VITE_APP_BUILD_ID/)
   assert.match(layout, /version\.json/)
   assert.match(layout, /刷新到新版本/)
   assert.match(dockerfile, /VITE_APP_BUILD_ID/)
-  assert.match(nginx, /location = \/version\.json/)
-  assert.match(serverNginx, /location = \/version\.json/)
+  assert.match(backend, /"\/version\.json"/)
+  assert.match(backend, /no-cache, no-store, must-revalidate/)
 })

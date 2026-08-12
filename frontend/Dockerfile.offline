@@ -1,5 +1,0 @@
-# The build context for this file is frontend/dist, produced by npm run build.
-ARG BASE_IMAGE=learning-frontend:latest
-FROM ${BASE_IMAGE}
-
-COPY . /usr/share/nginx/html

@@ -1,6 +1,0 @@
-# Reuse a previously verified runtime when the package registry is unavailable.
-ARG BASE_IMAGE=learning-backend:latest
-FROM ${BASE_IMAGE}
-
-COPY --chown=app:app app /app/app
-COPY --chown=app:app tests /app/tests

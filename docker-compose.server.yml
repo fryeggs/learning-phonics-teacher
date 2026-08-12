@@ -1,43 +1,26 @@
 services:
-  frontend:
-    image: learning-frontend:latest
+  app:
+    image: learning-app:latest
     build:
-      context: ./frontend
+      context: .
       dockerfile: Dockerfile
       network: host
       args:
         VITE_SECURE_APP_URL: "${SECURE_APP_URL:-}"
-    network_mode: host
-    volumes:
-      - ./frontend/nginx.server.conf:/etc/nginx/nginx.conf:ro
-    depends_on:
-      backend:
-        condition: service_healthy
-    restart: unless-stopped
-    init: true
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8088/health"]
-      interval: 30s
-      timeout: 5s
-      start_period: 10s
-      retries: 3
-
-  backend:
-    image: learning-backend:latest
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-      network: host
     command:
       - uvicorn
       - app.main:app
       - --host
       - 127.0.0.1
       - --port
-      - "18089"
+      - "8088"
+      - --workers
+      - "1"
     network_mode: host
     environment:
       ENVIRONMENT: production
+      SERVE_FRONTEND: "true"
+      FRONTEND_DIST_DIR: /app/frontend_dist
       SECRET_KEY: "${SECRET_KEY:?Set SECRET_KEY to at least 32 random characters}"
       PUBLIC_APP_URL: "${PUBLIC_APP_URL:-}"
       AUTH_COOKIE_SECURE: "${AUTH_COOKIE_SECURE:-false}"
@@ -49,7 +32,7 @@ services:
       FROM_EMAIL: "${FROM_EMAIL:-}"
       SMTP_USE_SSL: "${SMTP_USE_SSL:-false}"
       SMTP_USE_STARTTLS: "${SMTP_USE_STARTTLS:-true}"
-      DATABASE_URL: "${DATABASE_URL:-sqlite:////app/app/database/hanzi_learning.db}"
+      DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL to the Learning PostgreSQL database}"
     volumes:
       - ./backend/app/database:/app/app/database
       - ./backend/media:/app/media
@@ -57,7 +40,7 @@ services:
     restart: unless-stopped
     init: true
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18089/ready', timeout=5)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/ready', timeout=5)"]
       interval: 30s
       timeout: 5s
       start_period: 10s

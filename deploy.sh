@@ -26,10 +26,10 @@ docker compose config >/dev/null
 case "${1:-deploy}" in
   deploy)
     docker compose build
-    docker compose up -d
+    docker compose up -d --remove-orphans
     docker compose ps
     for _ in {1..30}; do
-      if curl -fsS "http://127.0.0.1:${app_port}/health" >/dev/null; then
+      if curl -fsS "http://127.0.0.1:${app_port}/ready" >/dev/null; then
         printf '部署完成：http://127.0.0.1:%s\n' "$app_port"
         exit 0
       fi

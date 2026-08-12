@@ -2,8 +2,12 @@
 """FastAPI entry point for the phonics English teacher."""
 
 from contextlib import asynccontextmanager
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -19,6 +23,25 @@ from .models.database import Base, SessionLocal, engine, get_db
 from .models.phonics import PhonicsRule
 from .services.phonics_service import PhonicsService
 from .services.user_service import as_utc, utc_now
+
+
+SERVE_FRONTEND = os.environ.get("SERVE_FRONTEND", "false").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+FRONTEND_DIST_DIR = Path(
+    os.environ.get("FRONTEND_DIST_DIR", "/app/frontend_dist")
+).resolve()
+NO_CACHE_PATHS = {
+    "/",
+    "/index.html",
+    "/manifest.webmanifest",
+    "/service-worker.js",
+    "/version.json",
+}
+IMMUTABLE_PREFIXES = ("/assets/", "/audio/")
 
 
 @asynccontextmanager
@@ -58,6 +81,27 @@ app.add_middleware(
     allow_methods=["*"],  # 允许所有HTTP方法
     allow_headers=["*"],  # 允许所有请求头
 )
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+
+@app.middleware("http")
+async def add_runtime_headers(request, call_next):
+    """Keep the single-container static responses as safe and cacheable as Nginx."""
+
+    response = await call_next(request)
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer-when-downgrade"
+    response.headers["Permissions-Policy"] = "microphone=(self)"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self' http: https: data: blob: 'unsafe-inline'"
+    )
+    path = request.url.path
+    if path in NO_CACHE_PATHS:
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    elif path.startswith(IMMUTABLE_PREFIXES):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
 
 # 挂载静态文件服务，用于提供媒体文件（音频、视频、图片）
 media_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "media")
@@ -73,11 +117,14 @@ app.include_router(phonics_router, prefix="/api")
 
 # 根路径接口，用于测试API是否正常运行
 @app.get("/")
+@app.head("/", include_in_schema=False)
 async def root():
     """
     根路径接口
     返回API基本信息
     """
+    if SERVE_FRONTEND:
+        return frontend_file_response("index.html")
     return {
         "message": "Phonics English Teacher API is running",
         "version": "1.0.0",
@@ -111,20 +158,62 @@ async def readiness_check(db: Session = Depends(get_db)):
             _ = as_utc(expires_at) <= utc_now()
         if db.query(PhonicsRule.id).first() is None:
             raise RuntimeError("curriculum unavailable")
+        if SERVE_FRONTEND and not (FRONTEND_DIST_DIR / "index.html").is_file():
+            raise RuntimeError("frontend unavailable")
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="service_not_ready",
         ) from exc
 
+    checks = {
+        "database": "ok",
+        "authentication": "ok",
+        "curriculum": "ok",
+    }
+    if SERVE_FRONTEND:
+        checks["frontend"] = "ok"
     return {
         "status": "ready",
-        "checks": {
-            "database": "ok",
-            "authentication": "ok",
-            "curriculum": "ok",
-        },
+        "checks": checks,
     }
+
+
+def frontend_asset(path: str) -> Path | None:
+    """Resolve a public frontend asset without allowing traversal or dotfiles."""
+
+    if any(part.startswith(".") for part in Path(path).parts):
+        return None
+    candidate = (FRONTEND_DIST_DIR / path).resolve()
+    if not candidate.is_relative_to(FRONTEND_DIST_DIR) or not candidate.is_file():
+        return None
+    return candidate
+
+
+def frontend_file_response(path: str) -> FileResponse:
+    asset = frontend_asset(path)
+    if asset is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    media_type = "application/manifest+json" if path == "manifest.webmanifest" else None
+    return FileResponse(asset, media_type=media_type)
+
+
+@app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+async def serve_frontend(full_path: str):
+    """Serve real assets and fall back to Vue for client-side routes."""
+
+    if not SERVE_FRONTEND:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    if any(part.startswith(".") for part in Path(full_path).parts):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    if full_path == "api" or full_path.startswith(("api/", "media/")):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    asset = frontend_asset(full_path)
+    if asset is not None:
+        return frontend_file_response(full_path)
+    if Path(full_path).suffix:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return frontend_file_response("index.html")
 
 # 如果直接运行此文件，启动开发服务器
 if __name__ == "__main__":
