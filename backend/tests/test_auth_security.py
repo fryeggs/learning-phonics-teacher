@@ -1,4 +1,5 @@
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -201,3 +202,28 @@ def test_refresh_contract_uses_cookie_instead_of_query_or_json_body():
     ]
     assert [parameter["name"] for parameter in cookie_parameters] == ["learning_refresh_token"]
     assert "requestBody" not in operation
+
+
+def test_auth_session_accepts_postgresql_timezone_aware_expiry():
+    client, testing_session, _ = make_auth_client()
+    response = login(client)
+    token_data = UserService.verify_token(response.json()["access_token"])
+
+    with testing_session() as db:
+        session = db.query(AuthSession).one()
+        session.expires_at = datetime.now(timezone.utc) + timedelta(days=1)
+
+        assert UserService(db).validate_token_session(token_data) is not None
+
+
+def test_password_reset_accepts_postgresql_timezone_aware_expiry():
+    _, testing_session, _ = make_auth_client()
+
+    with testing_session() as db:
+        reset_request, _, raw_token = UserService(db).create_password_reset_request("learner")
+        reset_request.expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
+
+        assert UserService(db).reset_password_with_token(
+            raw_token,
+            "another secure phrase 2026",
+        ) is True

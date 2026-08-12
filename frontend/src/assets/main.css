@@ -8,6 +8,23 @@
   font-weight: normal;
 }
 
+.load-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.load-error .el-alert {
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .load-error {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
 a,
 .green {
   text-decoration: none;

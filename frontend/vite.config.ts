@@ -1,22 +1,35 @@
 import { fileURLToPath, URL } from 'node:url'
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 
 import { defineConfig, loadEnv, type Plugin, type PluginOption } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-const localApiPlugin = (): Plugin => ({
+const unavailableResponse = {
+  status: 503,
+  headers: { 'content-type': 'application/json' },
+  body: '{"detail":"本地后端不可用，请检查 Python 环境或设置 VITE_PYTHON_BIN"}',
+}
+
+const localApiPlugin = (python: string): Plugin => ({
   name: 'local-fastapi-worker',
   configureServer(server) {
     const backendDir = fileURLToPath(new URL('../backend/', import.meta.url))
-    const python = fileURLToPath(new URL('../venv/bin/python', import.meta.url))
     const worker = spawn(python, ['scripts/local_api_worker.py'], {
       cwd: backendDir,
       stdio: ['pipe', 'pipe', 'inherit'],
     })
     const pending = new Map<string, (response: any) => void>()
     let sequence = 0
+    let workerAvailable = true
+
+    const stopWorker = () => {
+      workerAvailable = false
+      for (const resolve of pending.values()) resolve(unavailableResponse)
+      pending.clear()
+    }
 
     createInterface({ input: worker.stdout }).on('line', (line) => {
       const response = JSON.parse(line)
@@ -24,17 +37,24 @@ const localApiPlugin = (): Plugin => ({
       pending.delete(response.id)
     })
 
-    worker.on('exit', () => {
-      for (const resolve of pending.values()) {
-        resolve({ status: 503, headers: { 'content-type': 'application/json' }, body: '{"detail":"本地后端已停止"}' })
-      }
-      pending.clear()
+    worker.on('error', () => {
+      server.config.logger.error(`本地后端启动失败：无法运行 ${python}`)
+      stopWorker()
     })
+    worker.on('exit', stopWorker)
+    worker.stdin.on('error', stopWorker)
 
     server.httpServer?.once('close', () => worker.kill())
     server.middlewares.use((request, response, next) => {
-      if (!request.url?.startsWith('/api') && request.url !== '/health') {
+      if (!request.url?.startsWith('/api') && !['/health', '/ready'].includes(request.url || '')) {
         next()
+        return
+      }
+
+      if (!workerAvailable) {
+        response.statusCode = unavailableResponse.status
+        response.setHeader('content-type', unavailableResponse.headers['content-type'])
+        response.end(unavailableResponse.body)
         return
       }
 
@@ -69,8 +89,10 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const plugins: PluginOption[] = [vue()]
   const embeddedBackend = mode === 'development' && env.VITE_EMBED_BACKEND !== 'false'
+  const projectPython = fileURLToPath(new URL('../venv/bin/python', import.meta.url))
+  const python = env.VITE_PYTHON_BIN || (existsSync(projectPython) ? projectPython : 'python3')
   if (mode === 'development') plugins.push(vueDevTools())
-  if (embeddedBackend) plugins.push(localApiPlugin())
+  if (embeddedBackend) plugins.push(localApiPlugin(python))
   return {
     plugins,
     resolve: {

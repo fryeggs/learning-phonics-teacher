@@ -17,6 +17,25 @@ const clientConfig = {
 const api = axios.create(clientConfig)
 const refreshApi = axios.create(clientConfig)
 
+type ApiErrorLike = {
+  code?: string
+  response?: {
+    status?: number
+    data?: { detail?: unknown }
+  }
+}
+
+export const getApiErrorMessage = (error: unknown, fallback: string): string => {
+  const apiError = error as ApiErrorLike
+  const status = apiError.response?.status
+  if (status && status >= 500) return '学习服务暂时不可用，请稍后重试。'
+  if (!apiError.response || apiError.code === 'ERR_NETWORK' || apiError.code === 'ECONNABORTED') {
+    return '无法连接学习服务，请检查网络后重试。'
+  }
+  const detail = apiError.response.data?.detail
+  return typeof detail === 'string' && detail.trim() ? detail : fallback
+}
+
 // 请求拦截器 - 添加认证token
 api.interceptors.request.use(
   async (config) => {

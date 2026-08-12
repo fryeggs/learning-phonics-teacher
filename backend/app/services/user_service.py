@@ -47,9 +47,17 @@ USER_OWNED_MODELS = (
 
 
 def utc_now() -> datetime:
-    """UTC stored without an offset because SQLite returns naive datetimes."""
+    """Return an aware UTC timestamp for tokens and production databases."""
 
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(timezone.utc)
+
+
+def as_utc(value: datetime) -> datetime:
+    """Normalize SQLite-naive and PostgreSQL-aware timestamps to aware UTC."""
+
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 class UserService:
@@ -269,7 +277,7 @@ class UserService:
             "pwdv": self.password_version(user),
         }
         access_token = self.create_access_token(common)
-        remaining = max(timedelta(seconds=1), session.expires_at - utc_now())
+        remaining = max(timedelta(seconds=1), as_utc(session.expires_at) - utc_now())
         refresh_token = self.create_refresh_token(
             {**common, "jti": secrets.token_urlsafe(24)},
             expires_delta=remaining,
@@ -293,7 +301,7 @@ class UserService:
             not session
             or session.user_id != user.id
             or session.revoked_at is not None
-            or session.expires_at <= utc_now()
+            or as_utc(session.expires_at) <= utc_now()
         ):
             return None
         if raw_refresh_token and session.refresh_token_hash != protected_hash(raw_refresh_token):
@@ -393,7 +401,7 @@ class UserService:
             PasswordResetRequest.token_hash == protected_hash(raw_token),
             PasswordResetRequest.status.in_(("pending", "sent")),
         ).first()
-        if not reset_request or reset_request.expires_at <= now:
+        if not reset_request or as_utc(reset_request.expires_at) <= now:
             if reset_request and reset_request.status in {"pending", "sent"}:
                 reset_request.status = "expired"
                 reset_request.completed_at = now

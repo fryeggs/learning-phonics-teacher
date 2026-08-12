@@ -61,3 +61,29 @@ test('parallel learning requests keep loading visible and stale searches cannot 
   assert.match(store, /request === analysisRequestSequence/)
   assert.match(rules, /clearSearchState/)
 })
+
+test('protected pages explain service failures and provide a retry action', async () => {
+  const api = await source('../src/services/api.ts')
+  const store = await source('../src/stores/learning.ts')
+  const dashboard = await source('../src/views/Dashboard.vue')
+  const study = await source('../src/views/Study.vue')
+  const progress = await source('../src/views/Progress.vue')
+  const admin = await source('../src/views/AdminUsers.vue')
+
+  assert.match(api, /export const getApiErrorMessage/)
+  assert.match(api, /学习服务暂时不可用/)
+  assert.match(api, /无法连接学习服务/)
+  assert.match(store, /getApiErrorMessage\(err, fallback\)/)
+  for (const page of [dashboard, study, progress, admin]) {
+    assert.match(page, /重新加载/)
+  }
+})
+
+test('local development survives a missing project virtual environment', async () => {
+  const vite = await source('../vite.config.ts')
+
+  assert.match(vite, /VITE_PYTHON_BIN/)
+  assert.match(vite, /existsSync\(projectPython\)/)
+  assert.match(vite, /worker\.on\('error'/)
+  assert.match(vite, /本地后端不可用/)
+})

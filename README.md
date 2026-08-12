@@ -32,7 +32,7 @@ The dashboard uses the learner's saved daily practice target, tracks consecutive
 
 Known course words use reviewed whole-word sound maps. The study and lookup pages render the complete word with an accessible semantic color system for vowels, consonants, multi-letter teams, endings, silent letters, and irregular parts; split digraph endpoints share a numbered marker. Unseen words remain explicitly labeled as heuristic analysis rather than dictionary-confirmed pronunciation. See the [2026-07-17 phonics optimization audit](docs/phonics-optimization-audit-2026-07-17.md) for the PDF synthesis, three design-review rounds, acceptance criteria, and detailed roadmap.
 
-Unfinished teacher sessions are stored in SQLite and automatically recovered when the learner returns to the study page. Browser microphone results are stored as intelligibility-practice evidence, but they remain separate from decoding, spelling, retention, and mastery certification.
+Unfinished teacher sessions are stored in the configured SQL database and automatically recovered when the learner returns to the study page. Browser microphone results are stored as intelligibility-practice evidence, but they remain separate from decoding, spelling, retention, and mastery certification.
 
 Teacher sessions now mix current-target work with due recall and cumulative transfer instead of repeating one rule in a block. A wrong word answer identifies the first affected sound unit and inserts one guided retry; that retry is never counted as independent evidence. Story comprehension also remains separate from phonics certification. The child dashboard leads with an eight-minute mission and a gentle word-garden reward, while the parent section reports seven-day learning days, demonstrated capabilities, the next focus, and one two-minute home activity.
 
@@ -40,7 +40,7 @@ English is not perfectly phonetic. The app therefore marks ambiguous and tricky 
 
 ## Tech Stack
 
-- Backend: FastAPI, SQLAlchemy, SQLite
+- Backend: FastAPI, SQLAlchemy, PostgreSQL on the audited server, or SQLite for one-machine use
 - Frontend: Vue 3, TypeScript, Pinia, Element Plus, Vite
 - Tests: pytest and frontend production build
 
@@ -49,11 +49,11 @@ English is not perfectly phonetic. The app therefore marks ambiguous and tricky 
 Install backend and frontend dependencies:
 
 ```bash
-cd backend
-pip install -r requirements.txt
+python3 -m venv venv
+./venv/bin/pip install -r backend/requirements.txt
 
-cd ../frontend
-npm install
+cd frontend
+npm ci
 ```
 
 Start the complete local application:
@@ -68,7 +68,7 @@ For conventional two-process development, start FastAPI separately and disable t
 
 ```bash
 cd backend
-../venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8018
+../venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 cd ../frontend
 VITE_EMBED_BACKEND=false npm run dev -- --host 127.0.0.1 --port 5174
@@ -78,6 +78,7 @@ Open:
 
 - Application: http://127.0.0.1:5174
 - Integrated health check: http://127.0.0.1:5174/health
+- Backend readiness check: http://127.0.0.1:8000/ready
 
 ## Main API
 
@@ -104,7 +105,7 @@ npm --prefix frontend test
 
 Local development creates `backend/app/database/.jwt_secret` with owner-only permissions when `SECRET_KEY` is not set. Production and Docker deployments must provide a secret of at least 32 characters through the runtime environment; the application refuses to start in `ENVIRONMENT=production` without it. Never commit or print this value.
 
-Create and verify an online SQLite backup while the application is running:
+When `DATABASE_URL` is unset, create and verify an online SQLite backup while the application is running:
 
 ```bash
 ./venv/bin/python backend/scripts/database_backup.py backup \
@@ -122,7 +123,7 @@ Restore is intentionally guarded and must run only after the application contain
   --confirm-application-stopped
 ```
 
-The restore command verifies the candidate, creates a pre-restore backup, restores through a temporary database, and verifies the result before replacing the target. Docker deployment must mount `backend/app/database` and `backups` as persistent volumes rather than storing them in the image layer.
+The restore command verifies the candidate, creates a pre-restore backup, restores through a temporary database, and verifies the result before replacing the target. Docker deployment must mount `backend/app/database` and `backups` as persistent volumes rather than storing them in the image layer. When `DATABASE_URL` points to PostgreSQL, use a PostgreSQL/1Panel backup instead; the SQLite backup script must not be used for that database.
 
 ## Password Recovery And Session Security
 
@@ -158,7 +159,7 @@ Access JWTs expire after 15 minutes. Refresh tokens last at most seven days, rot
 
 The generic production Compose topology exposes only the frontend on loopback at port `8088` and keeps FastAPI in a private Docker network. The audited server is an explicit exception because its Docker bridge resolves service names but cannot pass container traffic: `docker-compose.server.yml` uses host networking only for the two Learning containers, with FastAPI bound to `127.0.0.1:18089` and Nginx bound to `127.0.0.1:8088`. It does not alter Docker daemon, proxy, Tailscale, DNS, firewall, or unrelated container settings.
 
-On the target server, keep the complete deployment under `/media/qingshan/D/Learning`. Run every Compose and backup command from that directory so the relative persistent paths remain on the requested storage location.
+On the target server, keep the complete deployment under `/media/qingshan/D/1panel/apps/learning`. Run every Compose and backup command from that directory so the relative persistent paths remain on the requested storage location.
 
 Create the runtime environment without committing the secret:
 
@@ -179,16 +180,18 @@ docker compose -f docker-compose.server.yml build
 docker compose -f docker-compose.server.yml up -d
 docker compose -f docker-compose.server.yml ps
 curl -fsS http://127.0.0.1:8088/health
+curl -fsS http://127.0.0.1:18089/ready
 curl -fsS http://127.0.0.1:8088/api/phonics/curriculum
 ```
 
 Persistent host paths are:
 
-- SQLite and the generated local secret directory: `/media/qingshan/D/Learning/backend/app/database`
-- Media: `/media/qingshan/D/Learning/backend/media`
-- Verified backups: `/media/qingshan/D/Learning/backups`
+- Project root: `/media/qingshan/D/1panel/apps/learning`
+- SQLite fallback and the generated local secret directory: `/media/qingshan/D/1panel/apps/learning/backend/app/database`
+- Media: `/media/qingshan/D/1panel/apps/learning/backend/media`
+- Verified SQLite backups: `/media/qingshan/D/1panel/apps/learning/backups`
 
-Before an upgrade, create a backup from the running backend container:
+Before an SQLite deployment upgrade, create a backup from the running backend container:
 
 ```bash
 docker compose -f docker-compose.server.yml exec backend python scripts/database_backup.py backup \
@@ -196,6 +199,6 @@ docker compose -f docker-compose.server.yml exec backend python scripts/database
   --backup-dir backups
 ```
 
-Rollback means restoring the prior image or source revision and restarting the Compose project. A database restore is a separate guarded operation: stop the application first, run the documented restore command, then start and verify health. Never restore over a running SQLite writer.
+For PostgreSQL deployments, create a verified database-native or 1Panel backup instead. Rollback means restoring the prior image or source revision and restarting the Compose project. A database restore is a separate guarded operation: stop the application first, run the matching database restore procedure, then start and verify readiness. Never restore over a running SQLite writer.
 
 The local Mac does not have Docker installed, so local development uses `./start_dev.sh`. The server image build, loopback listeners, container health, API, authentication, audio, and restart persistence are verified on the Docker-capable target server.

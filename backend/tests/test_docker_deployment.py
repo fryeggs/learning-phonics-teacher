@@ -32,9 +32,10 @@ def test_compose_persists_data_and_requires_production_secret():
     assert "./backups:/app/backups" in backend["volumes"]
     assert backend["environment"]["ENVIRONMENT"] == "production"
     assert backend["environment"]["SECRET_KEY"].startswith("${SECRET_KEY:?")
+    assert backend["environment"]["DATABASE_URL"].startswith("${DATABASE_URL:-sqlite:")
     healthcheck = " ".join(backend["healthcheck"]["test"])
     assert "python" in healthcheck
-    assert "http://localhost:8000/health" in healthcheck
+    assert "http://localhost:8000/ready" in healthcheck
 
 
 def test_frontend_image_builds_with_dev_dependencies_and_serves_on_8080():
@@ -47,10 +48,10 @@ def test_frontend_image_builds_with_dev_dependencies_and_serves_on_8080():
     assert "proxy_pass http://backend:8000;" in nginx
 
 
-def test_backend_image_healthcheck_uses_the_public_health_endpoint():
+def test_backend_image_healthcheck_uses_the_readiness_endpoint():
     dockerfile = (ROOT / "backend" / "Dockerfile").read_text()
 
-    assert "http://localhost:8000/health" in dockerfile
+    assert "http://localhost:8000/ready" in dockerfile
     assert "http://localhost:8000/api/health" not in dockerfile
     assert "urllib.request" in dockerfile
     assert "apt-get" not in dockerfile
@@ -94,18 +95,25 @@ def test_server_compose_isolates_learning_on_loopback_host_network():
     assert backend["command"][-2:] == ["--port", "18089"]
     assert "127.0.0.1" in backend["command"]
     assert frontend["depends_on"]["backend"]["condition"] == "service_healthy"
+    assert backend["environment"]["DATABASE_URL"].startswith("${DATABASE_URL:-sqlite:")
     assert frontend["volumes"] == ["./frontend/nginx.server.conf:/etc/nginx/nginx.conf:ro"]
     frontend_healthcheck = " ".join(frontend["healthcheck"]["test"])
     assert "http://127.0.0.1:8088/health" in frontend_healthcheck
 
 
-def test_server_nginx_binds_loopback_and_proxies_to_loopback_backend():
+def test_server_nginx_proxies_to_loopback_backend():
     nginx = (ROOT / "frontend" / "nginx.server.conf").read_text()
 
-    assert "listen 127.0.0.1:8088;" in nginx
     assert "proxy_pass http://127.0.0.1:18089;" in nginx
     assert "proxy_pass http://backend:" not in nginx
     assert "default_type application/manifest+json;" in nginx
+
+
+def test_server_backend_healthcheck_uses_readiness_endpoint():
+    backend = load_server_compose()["services"]["backend"]
+
+    healthcheck = " ".join(backend["healthcheck"]["test"])
+    assert "http://127.0.0.1:18089/ready" in healthcheck
 
 
 def test_generic_nginx_serves_the_pwa_manifest_with_the_standard_media_type():

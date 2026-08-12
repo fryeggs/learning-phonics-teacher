@@ -13,7 +13,10 @@
       <el-button type="primary" native-type="submit" :loading="loading">搜索账号</el-button>
     </form>
 
-    <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
+    <div v-if="error" class="load-error">
+      <el-alert :title="error" type="error" show-icon :closable="false" />
+      <el-button :loading="loading" @click="loadPage">重新加载</el-button>
+    </div>
 
     <section v-if="resetRequests.length" class="recovery-requests">
       <div class="section-heading">
@@ -126,7 +129,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { adminAPI, type AdminPasswordResetRequest } from '@/services/api'
+import { adminAPI, getApiErrorMessage, type AdminPasswordResetRequest } from '@/services/api'
 import { useAuthStore, type User } from '@/stores/auth'
 
 const authStore = useAuthStore()
@@ -155,7 +158,7 @@ const loadUsers = async () => {
     accounts.value = response.data.items
     total.value = response.data.total
   } catch (err: any) {
-    error.value = err.response?.data?.detail || '账号列表加载失败，请检查后端服务。'
+    error.value = getApiErrorMessage(err, '账号列表加载失败。')
   } finally {
     loading.value = false
   }
@@ -166,7 +169,7 @@ const loadResetRequests = async () => {
     const response = await adminAPI.listPasswordResetRequests()
     resetRequests.value = response.data
   } catch (err: any) {
-    error.value = err.response?.data?.detail || '密码找回申请加载失败。'
+    error.value = getApiErrorMessage(err, '密码找回申请加载失败。')
   }
 }
 
@@ -308,7 +311,12 @@ const deleteAccount = async (account: User) => {
   }
 }
 
-onMounted(() => Promise.all([loadUsers(), loadResetRequests()]))
+const loadPage = async () => {
+  error.value = ''
+  await Promise.all([loadUsers(), loadResetRequests()])
+}
+
+onMounted(loadPage)
 </script>
 
 <style scoped>

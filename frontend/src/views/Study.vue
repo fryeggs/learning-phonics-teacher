@@ -13,7 +13,10 @@
       </div>
     </div>
 
-    <el-alert v-if="learningStore.error" type="error" :title="learningStore.error" show-icon />
+    <div v-if="learningStore.error" class="load-error">
+      <el-alert type="error" :title="learningStore.error" show-icon :closable="false" />
+      <el-button :loading="learningStore.isLoading" @click="loadPage">重新加载</el-button>
+    </div>
 
     <section v-if="foundationItem" class="foundation-panel">
       <div class="foundation-progress">
@@ -398,14 +401,20 @@ const recordPronunciation = async (result: PronunciationAssessment) => {
   await learningStore.recordPronunciationAttempt(item.value.word, result.transcript, result.isCorrect)
 }
 
-onMounted(async () => {
+const loadPage = async () => {
+  learningStore.clearError()
+  pageReady.value = false
   try {
-    await learningStore.loadFoundation()
-    if (learningStore.foundationStatus?.is_complete && !learningStore.hasActiveSession) await learningStore.restoreStudySession()
+    const result = await learningStore.loadFoundation()
+    if (result.success && learningStore.foundationStatus?.is_complete && !learningStore.hasActiveSession) {
+      await learningStore.restoreStudySession()
+    }
   } finally {
     pageReady.value = true
   }
-})
+}
+
+onMounted(loadPage)
 </script>
 
 <style scoped>

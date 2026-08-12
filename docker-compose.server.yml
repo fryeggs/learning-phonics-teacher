@@ -49,6 +49,7 @@ services:
       FROM_EMAIL: "${FROM_EMAIL:-}"
       SMTP_USE_SSL: "${SMTP_USE_SSL:-false}"
       SMTP_USE_STARTTLS: "${SMTP_USE_STARTTLS:-true}"
+      DATABASE_URL: "${DATABASE_URL:-sqlite:////app/app/database/hanzi_learning.db}"
     volumes:
       - ./backend/app/database:/app/app/database
       - ./backend/media:/app/media
@@ -56,7 +57,7 @@ services:
     restart: unless-stopped
     init: true
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18089/health', timeout=5)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18089/ready', timeout=5)"]
       interval: 30s
       timeout: 5s
       start_period: 10s

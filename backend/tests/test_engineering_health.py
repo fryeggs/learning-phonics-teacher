@@ -1,6 +1,9 @@
 from pathlib import Path
 import importlib.util
+import os
 import stat
+import subprocess
+import sys
 
 import pytest
 
@@ -21,6 +24,25 @@ def test_runtime_requirements_pin_passlib_compatible_bcrypt():
 
     assert "passlib[bcrypt]==1.7.4" in requirements
     assert "bcrypt==4.0.1" in requirements
+
+
+def test_database_url_can_select_server_database_without_breaking_sqlite():
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from backend.app.models.database import engine; print(engine.url)",
+        ],
+        cwd=PROJECT_ROOT,
+        env={**os.environ, "DATABASE_URL": "sqlite:///:memory:"},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    requirements = (PROJECT_ROOT / "backend" / "requirements.txt").read_text()
+
+    assert result.stdout.strip() == "sqlite:///:memory:"
+    assert "psycopg[binary]" in requirements
 
 
 def test_token_expiration_uses_timezone_aware_utc():
@@ -70,3 +92,20 @@ def test_public_api_exposes_only_current_protected_admin_and_phonics_routes():
 
     assert "/api/phonics/curriculum" in paths
     assert "/api/admin/users" in paths
+
+
+def test_readiness_checks_database_auth_and_curriculum():
+    from fastapi.testclient import TestClient
+
+    with TestClient(app) as client:
+        response = client.get("/ready")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ready",
+        "checks": {
+            "database": "ok",
+            "authentication": "ok",
+            "curriculum": "ok",
+        },
+    }

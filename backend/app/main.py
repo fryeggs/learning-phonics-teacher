@@ -2,9 +2,11 @@
 """FastAPI entry point for the phonics English teacher."""
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 import os
 import uvicorn
 
@@ -12,9 +14,11 @@ from .routes.admin import router as admin_router
 from .routes.auth import router as auth_router
 from .routes.phonics import router as phonics_router
 from .routes.users import router as users_router
-from .models.database import Base, SessionLocal, engine
-from .models import auth as auth_models  # noqa: F401 - registers auth tables
+from .models.auth import AuthSession
+from .models.database import Base, SessionLocal, engine, get_db
+from .models.phonics import PhonicsRule
 from .services.phonics_service import PhonicsService
+from .services.user_service import as_utc, utc_now
 
 
 @asynccontextmanager
@@ -56,7 +60,6 @@ app.add_middleware(
 )
 
 # 挂载静态文件服务，用于提供媒体文件（音频、视频、图片）
-import os
 media_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "media")
 if os.path.exists(media_path):
     app.mount("/media", StaticFiles(directory=media_path), name="media")
@@ -89,6 +92,39 @@ async def health_check():
     用于监控服务状态
     """
     return {"status": "healthy", "message": "Phonics English Teacher service is healthy"}
+
+
+@app.get("/ready")
+async def readiness_check(db: Session = Depends(get_db)):
+    """Verify the database, auth clock handling, and reviewed curriculum."""
+
+    try:
+        db.execute(text("SELECT 1"))
+        expires_at = (
+            db.query(AuthSession.expires_at)
+            .filter(AuthSession.expires_at.is_not(None))
+            .order_by(AuthSession.expires_at.desc())
+            .limit(1)
+            .scalar()
+        )
+        if expires_at is not None:
+            _ = as_utc(expires_at) <= utc_now()
+        if db.query(PhonicsRule.id).first() is None:
+            raise RuntimeError("curriculum unavailable")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="service_not_ready",
+        ) from exc
+
+    return {
+        "status": "ready",
+        "checks": {
+            "database": "ok",
+            "authentication": "ok",
+            "curriculum": "ok",
+        },
+    }
 
 # 如果直接运行此文件，启动开发服务器
 if __name__ == "__main__":

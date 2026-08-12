@@ -5,7 +5,10 @@
       <h1>自然拼读学习进度</h1>
     </div>
 
-    <el-alert v-if="learningStore.error" type="error" :title="learningStore.error" show-icon />
+    <div v-if="learningStore.error" class="load-error">
+      <el-alert type="error" :title="learningStore.error" show-icon :closable="false" />
+      <el-button :loading="learningStore.isLoading" @click="loadPage">重新加载</el-button>
+    </div>
 
     <section v-if="learningStore.learningPath?.teacher_plan" class="teacher-plan">
       <strong>老师下一步安排</strong>
@@ -31,9 +34,12 @@ import { useLearningStore } from '@/stores/learning'
 const learningStore = useLearningStore()
 const stateLabel: Record<string, string> = { secure: '已认证', current: '正在学习', locked: '尚未解锁' }
 
-onMounted(async () => {
+const loadPage = async () => {
+  learningStore.clearError()
   await Promise.all([learningStore.loadProgress(), learningStore.loadLearningPath()])
-})
+}
+
+onMounted(loadPage)
 </script>
 
 <style scoped>

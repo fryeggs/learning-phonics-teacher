@@ -9,7 +9,10 @@
       <el-button type="primary" size="large" :icon="Reading" @click="router.push('/study')">开始小课</el-button>
     </div>
 
-    <el-alert v-if="learningStore.error" type="error" :title="learningStore.error" show-icon />
+    <div v-if="learningStore.error" class="load-error">
+      <el-alert type="error" :title="learningStore.error" show-icon :closable="false" />
+      <el-button :loading="learningStore.isLoading" @click="loadPage">重新加载</el-button>
+    </div>
 
     <section class="mission-card">
       <div class="garden" aria-hidden="true">🌱</div>
@@ -97,12 +100,15 @@ const preferences = usePreferencesStore()
 const dashboard = computed(() => learningStore.dashboard)
 const fallbackSteps = ['复习 2 个旧音', '拼读和拼写', '读一则微故事', '说出故事意思']
 
-onMounted(async () => {
+const loadPage = async () => {
+  learningStore.clearError()
   await Promise.all([
     learningStore.loadCurriculum(),
     learningStore.loadDashboard(preferences.dailyGoal),
   ])
-})
+}
+
+onMounted(loadPage)
 </script>
 
 <style scoped>

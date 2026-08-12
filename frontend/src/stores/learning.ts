@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { phonicsAPI } from '@/services/api'
+import { getApiErrorMessage, phonicsAPI } from '@/services/api'
 
 export interface PhonicsWord {
   id: number
@@ -244,7 +244,7 @@ export const useLearningStore = defineStore('learning', () => {
       const data = await action()
       return { success: true, data }
     } catch (err: any) {
-      error.value = err.response?.data?.detail || fallback
+      error.value = getApiErrorMessage(err, fallback)
       return { success: false, error: error.value || fallback }
     } finally {
       activeRequests = Math.max(0, activeRequests - 1)
